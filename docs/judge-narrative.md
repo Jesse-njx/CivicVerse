@@ -56,7 +56,7 @@ For the AI boundary, in the style that won this host's last event: **"The assist
 | Real data | "Places and businesses are OpenStreetMap. Four events are real Township listings; seven are labelled samples." |
 | Setup | "One command, seeded, the same town every time." |
 
-Items that depend on the v2 branch (single-screen live demo, staff KPIs, weather, 3D town view, council report, guided demo) are confirmed in the section at the end once audited.
+The v2 additions are listed at the end.
 
 ## At the table (Saturday preliminary assessment)
 
@@ -84,4 +84,19 @@ Avoid: smart city, platform, official, real-time data from the township, AI-powe
 
 ## v2 additions (fill in after audit)
 
-To be completed by the coordinator once the v2 branch is verified.
+Audited on 2026-11-28: 61 backend tests, 12 unit tests, 3 Playwright tests pass on the v2 branch.
+
+| Addition | Say this | Point at |
+|---|---|---|
+| Live demo view: resident and staff side by side on one screen | "Two people, two real sessions, one screen. The left side cannot do what the right side does, and the server is what stops it." | The "own session" label on each side |
+| Each side has its own session cookie and its own CSRF token, valid only for demo users | "We did not fake the second user. We gave the demo its own scoped sessions and tested that one side's token is refused on the other." | Mention only if a judge asks how |
+| Guided demo advances on real events and shows measured times | "The guide moves when the server says something happened, not on a timer. That number is how long the staff side took to receive the report." | The "What just happened" line and the finish card |
+| Staff dashboard medians appear only from three tickets | "Below three tickets a median is noise, so the card says not enough data instead of showing a number." | The median card |
+| Needs-attention list is fixed rules, no AI | "Triage is rules a clerk can read: not acknowledged, high priority, accessibility, nothing for 72 hours." | The list |
+| Weather is live and labelled "now" | "The demo calendar is frozen on a Friday. The weather is not, so it says now, with its time and source." | The Today strip |
+| Council report | "The same records, as the page a councillor would actually read. Generating it leaves an audit entry." | Print or download |
+| Phone reporting with the camera | "Take a photo, drop a pin, one sentence." | The wizard at phone width |
+
+New demo path: Start live demo, Sign in both sides, then follow the strip. The private-window setup is no longer needed.
+
+Do not say the 3D town view is new or that events appear on it; it is a camera tilt with extruded OpenStreetMap buildings and existed in v1. The greeting uses the real time of day while the event calendar uses the fixed demo date.
