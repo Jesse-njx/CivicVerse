@@ -130,7 +130,7 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
   const endRef = useRef<HTMLDivElement>(null);
   const runAction = useRunAction();
   const voices = useVoices();
-  const caps = useQuery({ queryKey: ["caps"], queryFn: () => api<Capabilities>("/api/v1/capabilities"), staleTime: 300_000 });
+  const caps = useQuery({ queryKey: ["caps"], queryFn: () => api<Capabilities>("/api/v1/capabilities"), staleTime: 15_000, refetchInterval: 20_000 });
   const Rec = typeof window !== "undefined" ? getRecognition() : null;
   const ttsOK = typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -272,6 +272,9 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
             <input type="checkbox" className="accent-forest" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} data-testid="use-ai" />
             <Sparkles className="h-3.5 w-3.5" aria-hidden /> Also ask the AI model ({caps.data.ai.model}
             {caps.data.ai.fallback_provider?.configured ? `, fallback ${caps.data.ai.fallback_provider.model}` : ""}) - rule-based answer shows first
+            {caps.data.ai.endpoint_probe?.ok === false && (
+              <span className="font-medium text-ink" data-testid="ai-paused"> (model not answering right now: you get the rule-based answer)</span>
+            )}
           </label>
         ) : (
           <span>AI model not configured on this server - answers are rule-based from published records</span>

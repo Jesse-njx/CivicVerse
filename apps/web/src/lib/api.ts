@@ -288,6 +288,8 @@ export interface Capabilities {
     model: string | null;
     interactive_timeout_seconds?: number;
     fallback_provider?: { configured: boolean; model: string | null };
+    /** Server-side reachability probe of the model endpoint; absent when the probe is off. */
+    endpoint_probe?: { ok: boolean | null; latency_ms?: number | null; checked_at?: number | null } | null;
   };
   vision: { available: boolean; reason: string };
 }
