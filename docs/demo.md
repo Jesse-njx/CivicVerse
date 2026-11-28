@@ -50,7 +50,9 @@ Optional extras if there is time:
 
 - The staff sequence is Acknowledge → Assign → Start work → Mark resolved. "Resolved" cannot be reached directly from
   "Assigned"; the server enforces this order.
-- The concierge answers with deterministic rules by default. The live GLM model is opt-in per question (the "Use AI
-  model" checkbox) because one live answer took about 95 seconds in testing.
+- The concierge always shows a rule-based answer first. Ticking "Also ask the AI model" adds a model answer below it
+  when it arrives, with a seconds counter while it waits; the badge names the model the provider reported. If the
+  primary is slow (12 s limit) the fallback is tried, then the note says the rules answer stands. Do not say DeepSeek
+  answered unless the badge says so.
 - Businesses are OpenStreetMap community data, not sample content. Events are a mix: four Township listings and seven
   labelled sample events.

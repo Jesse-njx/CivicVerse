@@ -36,9 +36,14 @@ def capabilities():
     s = get_settings()
     p = get_provider()
     return {
+        # Reported from configuration only - no provider is probed on this request.
         "ai": {"mode": s.ai_mode, "available": p.available, "provider": p.name if p.available else None,
                "model": s.ai_model if p.available else None, "grounded_concierge": True,
-               "fallback": "rule-based answers with citations"},
+               "interactive_timeout_seconds": s.ai_interactive_timeout_seconds,
+               "fallback_provider": {"configured": p.available and s.ai_fallback_configured,
+                                     "model": s.ai_fallback_model if p.available and s.ai_fallback_configured else None},
+               "fallback": "rule-based answers with citations",
+               "chain": "primary model -> fallback model (once) -> rule-based answer"},
         "vision": {"available": False, "reason": "The configured model is text-only; photos are not analysed. "
                                                  "Category suggestions come from the description (rules, optionally AI)."},
         "search": {"engine": "sqlite_fts5" if is_sqlite() else "token_match", "vector": False},

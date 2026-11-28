@@ -51,18 +51,21 @@ function EventCard({ e }: { e: EventItem }) {
 
 export default function Events() {
   const [sp, setSp] = useSearchParams();
-  const range = sp.get("range") ?? "weekend";
+  const q = (sp.get("q") ?? "").trim().toLowerCase();
+  const range = sp.get("range") ?? (q ? "upcoming" : "weekend");
   const events = useEvents(range);
+  const shown = useMemo(() => (events.data?.items ?? []).filter((e) =>
+    !q || `${e.title} ${e.description} ${e.venue?.name ?? ""} ${e.category}`.toLowerCase().includes(q)), [events.data, q]);
   const town = useTown();
   const dc = town.data?.demo_calendar;
   const venues = useMemo(() => {
     const m = new Map<string, NonNullable<EventItem["venue"]>>();
-    events.data?.items.forEach((e) => e.venue?.location && m.set(e.venue.id, e.venue));
+    shown.forEach((e) => e.venue?.location && m.set(e.venue.id, e.venue));
     return [...m.values()].map((v) => ({
       id: v.id, name: v.name, category: "event", description: "", location: v.location, address: null, phone: null, website: null,
       landmark: true, accessibility: null, hours: null, photo: v.photo, osm_id: null, source: null, updated_at: "",
     }));
-  }, [events.data]);
+  }, [shown]);
 
   return (
     <div className="mx-auto max-w-[1380px] px-4 py-10 lg:px-8">
@@ -82,9 +85,14 @@ export default function Events() {
         <div>
           {events.isLoading && <Spinner />}
           {events.isError && <ErrorState message="Could not load events." onRetry={() => events.refetch()} />}
-          {events.data?.items.length === 0 && <Empty>No events in this range.</Empty>}
+          {q && (
+            <p className="mb-3 text-sm">Showing events matching “{sp.get("q")}”. <button type="button" className="font-semibold text-forest underline" onClick={() => setSp({ range })}>Clear search</button></p>
+          )}
+          {events.data && shown.length === 0 && (
+            <Empty>No events {q ? "match that search" : "in this range"}. Try <button type="button" className="font-semibold text-forest underline" onClick={() => setSp({ range: "upcoming" })}>the full calendar</button>.</Empty>
+          )}
           <ol className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-            {events.data?.items.map((e) => <li key={e.id}><EventCard e={e} /></li>)}
+            {shown.map((e) => <li key={e.id}><EventCard e={e} /></li>)}
           </ol>
         </div>
         <aside className="lg:sticky lg:top-24 lg:self-start" aria-label="Event venues map">

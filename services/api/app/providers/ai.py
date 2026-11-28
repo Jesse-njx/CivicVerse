@@ -4,7 +4,8 @@ AI_MODE=live     -> OpenAICompatibleProvider (backend-only key)
 AI_MODE=disabled -> DisabledProvider (callers fall back to rules)
 AI_MODE=demo     -> DisabledProvider as well; we never fake a live LLM answer.
 
-Governance: timeout, max 2 retries with exponential backoff + jitter on 429/5xx (Retry-After
+Interactive calls go through ChainProvider: primary (short timeout, no retries) -> fallback once -> caller
+uses rules. Governance: timeout, max 2 retries with exponential backoff + jitter on 429/5xx (Retry-After
 respected), a concurrency semaphore, a per-session request quota and a simple circuit breaker.
 Usage numbers are recorded only when the provider returns them.
 """
@@ -25,9 +26,10 @@ log = logging.getLogger("civicverse.ai")
 
 
 class AIUnavailable(Exception):
-    def __init__(self, reason: str):
+    def __init__(self, reason: str, attempts: list[dict] | None = None):
         super().__init__(reason)
         self.reason = reason
+        self.attempts = attempts or []
 
 
 @dataclass
@@ -36,6 +38,20 @@ class AIResult:
     tool_calls: list[dict]
     usage: dict | None
     latency_ms: int
+    model: str | None = None  # the model id the provider REPORTS in its response (not the one requested)
+    role: str = "primary"  # primary | fallback
+    attempts: list[dict] = field(default_factory=list)  # earlier failed attempts in the chain
+
+
+# Failures after which the chain tries the fallback provider.
+FALLBACK_REASONS = {"timeout", "network", "upstream_error", "rate_limited", "payment_required", "circuit_open", "busy",
+                    "bad_response"}
+REASON_TEXT = {
+    "timeout": "timed out", "network": "could not be reached", "upstream_error": "returned a server error",
+    "rate_limited": "was rate-limited", "payment_required": "has no credit (HTTP 402)",
+    "circuit_open": "is paused after repeated failures", "busy": "was busy", "bad_response": "sent an unreadable reply",
+    "session_quota_exceeded": "quota for this session is used up", "not_configured": "is not configured",
+}
 
 
 @dataclass
@@ -68,6 +84,7 @@ class OpenAICompatibleProvider(AIProvider):
 
     def __init__(self, base_url: str, api_key: str, model: str, *, timeout: float, max_tokens: int,
                  max_concurrent: int, max_per_session: int, transport: httpx.BaseTransport | None = None):
+        self._payment_block_until = 0.0
         self.base_url = base_url.rstrip("/")
         self._key = api_key
         self.model = model
@@ -92,6 +109,9 @@ class OpenAICompatibleProvider(AIProvider):
 
     def generate(self, messages, *, tools=None, tool_choice=None, session_key=None, max_tokens=None, retries=2,
                  timeout=None) -> AIResult:
+        if time.monotonic() < self._payment_block_until:
+            # A 402 means "no credit": do not hammer the endpoint; fail fast for 10 minutes.
+            raise AIUnavailable("payment_required")
         if time.monotonic() < self._open_until:
             raise AIUnavailable("circuit_open")
         self._quota(session_key)
@@ -131,6 +151,11 @@ class OpenAICompatibleProvider(AIProvider):
                         continue
                     self._fail()
                     raise AIUnavailable("rate_limited" if r.status_code == 429 else "upstream_error")
+                if r.status_code == 402:
+                    with self._lock:
+                        self._payment_block_until = time.monotonic() + 600
+                        self.usage.failures += 1
+                    raise AIUnavailable("payment_required")
                 if r.status_code >= 400:
                     self._fail()
                     raise AIUnavailable(f"http_{r.status_code}")
@@ -159,7 +184,9 @@ class OpenAICompatibleProvider(AIProvider):
         latency = int((time.monotonic() - t0) * 1000)
         log.info("ai_call", extra={"provider": self.name, "latency_ms": latency, "status": r.status_code,
                                    "usage": usage if isinstance(usage, dict) else None})
-        return AIResult(content=msg.get("content"), tool_calls=calls, usage=usage, latency_ms=latency)
+        reported = data.get("model") if isinstance(data.get("model"), str) else None
+        return AIResult(content=msg.get("content"), tool_calls=calls, usage=usage, latency_ms=latency,
+                        model=reported)
 
     def _fail(self) -> None:
         with self._lock:
@@ -173,6 +200,54 @@ class OpenAICompatibleProvider(AIProvider):
             self._consecutive_failures = 0
 
 
+class ChainProvider(AIProvider):
+    """Primary provider, then (once) a fallback provider on timeout / 5xx / 429 / 402 / connection errors.
+    Callers fall back to deterministic rules when this raises. Interactive calls get a short timeout, no retries."""
+
+    name = "openai_compatible"
+    available = True
+
+    def __init__(self, primary: OpenAICompatibleProvider, fallback: OpenAICompatibleProvider | None,
+                 interactive_timeout: float):
+        self.primary = primary
+        self.fallback = fallback
+        self.interactive_timeout = interactive_timeout
+        self.usage = primary.usage  # metrics endpoint reads this
+
+    @property
+    def model(self) -> str:
+        return self.primary.model
+
+    def generate(self, messages, *, tools=None, tool_choice=None, session_key=None, max_tokens=None, retries=0,
+                 timeout=None) -> AIResult:
+        t = min(timeout or self.interactive_timeout, self.interactive_timeout)
+        attempts: list[dict] = []
+        try:
+            res = self.primary.generate(messages, tools=tools, tool_choice=tool_choice, session_key=session_key,
+                                        max_tokens=max_tokens, retries=0, timeout=t)
+            res.role = "primary"
+            return res
+        except AIUnavailable as exc:
+            attempts.append({"role": "primary", "requested_model": self.primary.model, "error": exc.reason})
+            if self.fallback is None or exc.reason not in FALLBACK_REASONS:
+                raise AIUnavailable(exc.reason, attempts) from exc
+        try:
+            res = self.fallback.generate(messages, tools=tools, tool_choice=tool_choice, session_key=session_key,
+                                         max_tokens=max_tokens, retries=0, timeout=t)
+        except AIUnavailable as exc:
+            attempts.append({"role": "fallback", "requested_model": self.fallback.model, "error": exc.reason})
+            raise AIUnavailable(exc.reason, attempts) from exc
+        res.role = "fallback"
+        res.attempts = attempts
+        return res
+
+
+def describe_attempts(attempts: list[dict]) -> str:
+    parts = [f"{'Primary' if a['role'] == 'primary' else 'Fallback'} model ({a['requested_model']}) "
+             f"{REASON_TEXT.get(a['error'], a['error'])}" for a in attempts]
+    return "; ".join(parts)
+
+
 _provider: AIProvider | None = None
 
 
@@ -181,9 +256,12 @@ def get_provider() -> AIProvider:
     if _provider is None:
         s = get_settings()
         if s.ai_configured:
-            _provider = OpenAICompatibleProvider(
-                s.ai_base_url, s.ai_api_key, s.ai_model, timeout=s.ai_timeout_seconds, max_tokens=s.ai_max_tokens,
-                max_concurrent=s.ai_max_concurrent, max_per_session=s.ai_max_requests_per_session)
+            common = dict(timeout=s.ai_timeout_seconds, max_tokens=s.ai_max_tokens,
+                          max_concurrent=s.ai_max_concurrent, max_per_session=s.ai_max_requests_per_session)
+            primary = OpenAICompatibleProvider(s.ai_base_url, s.ai_api_key, s.ai_model, **common)
+            fallback = (OpenAICompatibleProvider(s.ai_fallback_base_url, s.ai_fallback_api_key, s.ai_fallback_model,
+                                                 **common) if s.ai_fallback_configured else None)
+            _provider = ChainProvider(primary, fallback, s.ai_interactive_timeout_seconds)
         else:
             _provider = DisabledProvider()
     return _provider

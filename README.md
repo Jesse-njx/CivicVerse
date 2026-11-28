@@ -40,6 +40,15 @@ Copy `.env.example` to `.env` (gitignored). Everything is optional.
 | `AI_MODE` | `disabled` | `live` uses an OpenAI-compatible endpoint |
 | `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY` | empty | Server-side only; the key never reaches the browser |
 | `AI_TIMEOUT_SECONDS`, `AI_MAX_REQUESTS_PER_SESSION` | `40`, `25` | Budget and quota controls |
+| `AI_INTERACTIVE_TIMEOUT_SECONDS` | `12` | Per-provider timeout for the concierge and category suggestions (no retries) |
+| `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_MODEL`, `AI_FALLBACK_API_KEY` | empty | Optional second OpenAI-compatible provider, tried once when the primary times out, errors (5xx), is rate-limited (429), has no credit (402) or cannot be reached |
+
+**AI call chain.** Every model call (concierge, category suggestion) goes: primary model (12 s, no retries) →
+fallback model, once (12 s) → deterministic rules. A provider that answers HTTP 402 is skipped for 10 minutes. Each
+answer says who produced it, using the model id the provider *reports* in its response (which can differ from the
+id requested). The rule-based answer is always requested first and shown immediately; the model answer arrives
+afterwards with a visible elapsed-seconds timer and never blocks typing, navigation or Submit.
+`/api/v1/capabilities` reports whether a fallback is configured from settings only, without calling it.
 
 ## Architecture
 
@@ -75,8 +84,8 @@ infra/               optional docker-compose with Postgres (not verified)
 ## Tests
 
 ```bash
-cd services/api && .venv/bin/pytest -q && .venv/bin/ruff check .      # backend: 40 tests
-cd apps/web && pnpm typecheck && pnpm lint && pnpm test && pnpm build  # frontend: 8 unit tests
+cd services/api && .venv/bin/pytest -q && .venv/bin/ruff check .      # backend: 45 tests
+cd apps/web && pnpm typecheck && pnpm lint && pnpm test && pnpm build  # frontend: 10 unit tests
 cd apps/web && pnpm e2e          # two-browser-context ticket loop (needs ./scripts/dev.sh running, or starts it)
 cd apps/web && pnpm screenshots  # headless screenshots into docs/screenshots/
 ```
@@ -96,8 +105,10 @@ Playwright uses its bundled Chromium if installed, otherwise the local Google Ch
 
 ## Known limits
 
-- The assistant defaults to deterministic rule-based answers from published records. Live LLM answers are opt-in
-  (checkbox) because the configured model took about 95 s for one answer in testing.
+- The assistant always answers from rules first. The model answer is opt-in (checkbox) and arrives later. In testing
+  the primary model took about 95 s once and 11 s once; with the 12 s limit, slow answers fall through to the
+  fallback and then to rules. The configured fallback key answered HTTP 402 (no credit) in the coordinator's test,
+  so in practice the fallback currently ends in rules; no fallback answer has been observed.
 - The model is text-only: photos are never analysed. Category suggestions come from the description.
 - SQLite is the verified database. The Postgres compose file is provided but was not run.
 - Geo queries are straight-line (haversine + bounding box), not routing.

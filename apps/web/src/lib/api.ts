@@ -243,4 +243,26 @@ export interface ConciergeReply {
   action: ConciergeAction | null;
   grounded: boolean;
   demo_calendar?: { today: string; weekend: string };
+  answered_by?: AnsweredBy;
+  ai_attempts?: AIAttempt[];
+  ai_note?: string | null;
+}
+/** Who produced an answer. `model` is the id the provider reported in its response, not the one requested. */
+export interface AnsweredBy {
+  kind: "primary" | "fallback" | "rules";
+  model: string | null;
+}
+export interface AIAttempt {
+  role: "primary" | "fallback";
+  requested_model: string;
+  error: string;
+}
+export interface Capabilities {
+  ai: {
+    available: boolean;
+    model: string | null;
+    interactive_timeout_seconds?: number;
+    fallback_provider?: { configured: boolean; model: string | null };
+  };
+  vision: { available: boolean; reason: string };
 }

@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Event, Issue, Place, Source, Town
-from ..providers.ai import AIUnavailable, get_provider
+from ..providers.ai import AIUnavailable, describe_attempts, get_provider
 from . import search as search_svc
 from .classify import rules as classify_rules
 from .issues import CATEGORIES
@@ -239,7 +239,8 @@ def _rules_answer(db: Session, town: Town, intent: str, msg: str, sources: list[
 def answer(db: Session, town: Town, message: str, *, locale: str, user, session_key: str | None,
            use_ai: bool = False) -> dict:
     msg = message.strip()
-    base = {"emergency": False, "mode": "rules", "ai_status": None, "notice": None}
+    base = {"emergency": False, "mode": "rules", "ai_status": None, "notice": None,
+            "answered_by": {"kind": "rules", "model": None}, "ai_attempts": [], "ai_note": None}
     if EMERGENCY.search(msg):
         return dict(base, emergency=True, answer=EMERGENCY_TEXT, citations=[], cards=[], action=None,
                     notice="Static emergency notice - no AI was used.")
@@ -288,9 +289,11 @@ def _llm(db, town, provider, msg, locale, sources, retrieved, weekend_label, tod
     try:
         res = provider.generate(messages, tools=[RESPOND_TOOL],
                                 tool_choice={"type": "function", "function": {"name": "respond"}},
-                                session_key=session_key, max_tokens=None, retries=0, timeout=60)
+                                session_key=session_key, max_tokens=None, retries=0)
     except AIUnavailable as exc:
         base["ai_status"] = f"fallback:{exc.reason}"
+        base["ai_attempts"] = exc.attempts
+        base["ai_note"] = (describe_attempts(exc.attempts) or "Model unavailable") + ". Rule-based answer shown."
         return None
     args = next((c["arguments"] for c in res.tool_calls if c["name"] == "respond"), None)
     if args is None and res.content:
@@ -301,6 +304,8 @@ def _llm(db, town, provider, msg, locale, sources, retrieved, weekend_label, tod
             args = None
     if not isinstance(args, dict) or not isinstance(args.get("answer"), str) or not args["answer"].strip():
         base["ai_status"] = "fallback:invalid_output"
+        base["ai_attempts"] = res.attempts
+        base["ai_note"] = f"The model ({res.model or 'unreported model'}) replied, but not in the required grounded format. Rule-based answer shown."
         return None
     cits = [c for c in (args.get("citations") or []) if isinstance(c, str) and c in retrieved]
     cards = [c for c in (args.get("cards") or []) if isinstance(c, str) and c in retrieved] or cits[:4]
@@ -311,5 +316,9 @@ def _llm(db, town, provider, msg, locale, sources, retrieved, weekend_label, tod
         # Ungrounded answers are not shown as fact.
         answer_text = OFFICIAL_FALLBACK
         notice = "The model's answer had no valid citations, so it was replaced with the official contact."
+    note = None
+    if res.role == "fallback":
+        note = describe_attempts(res.attempts) + f"; answered by the fallback provider (reported model: {res.model or 'not reported'})."
     return dict(base, mode="live", ai_status="ok", answer=answer_text, citations=cits, cards=cards, action=action,
-                notice=notice)
+                notice=notice, answered_by={"kind": res.role, "model": res.model or "not reported by provider"},
+                ai_attempts=res.attempts, ai_note=note)

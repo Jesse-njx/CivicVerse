@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertOctagon, ArrowRight, Mic, MicOff, Play, Repeat, Send, Sparkles, Square, Volume2 } from "lucide-react";
-import { api, errorMessage, TOWN, type Citation, type ConciergeAction, type ConciergeReply } from "../lib/api";
+import { AlertOctagon, ArrowRight, Loader2, Mic, MicOff, Play, Repeat, Send, Sparkles, Square, Volume2 } from "lucide-react";
+import { api, type Capabilities, type Citation, type ConciergeAction, type ConciergeReply } from "../lib/api";
+import { useChat, type ModelTry } from "../state/chat";
 import { useUI } from "../state/ui";
 import { CATEGORY_LABEL, fmtDate } from "../lib/format";
 import { Badge, Button } from "./ui";
-
-type Msg = { role: "user"; text: string } | { role: "assistant"; reply: ConciergeReply } | { role: "error"; text: string };
 
 const EXAMPLES = [
   "What can I do this weekend?",
@@ -116,7 +115,9 @@ function Waveform({ stream }: { stream: MediaStream | null }) {
 
 export default function ConciergeChat({ compact = false }: { compact?: boolean }) {
   const locale = useUI((s) => s.locale);
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const msgs = useChat((s) => s.msgs);
+  const rulesPending = useChat((s) => s.rulesPending);
+  const chatSend = useChat((s) => s.send);
   const [text, setText] = useState("");
   const [useAI, setUseAI] = useState(false);
   const [speakAnswers, setSpeakAnswers] = useState(false);
@@ -129,7 +130,7 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
   const endRef = useRef<HTMLDivElement>(null);
   const runAction = useRunAction();
   const voices = useVoices();
-  const caps = useQuery({ queryKey: ["caps"], queryFn: () => api<{ ai: { available: boolean; model: string | null } }>("/api/v1/capabilities"), staleTime: 300_000 });
+  const caps = useQuery({ queryKey: ["caps"], queryFn: () => api<Capabilities>("/api/v1/capabilities"), staleTime: 300_000 });
   const Rec = typeof window !== "undefined" ? getRecognition() : null;
   const ttsOK = typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -143,17 +144,7 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
     window.speechSynthesis.speak(u);
   };
 
-  const ask = useMutation({
-    mutationFn: (message: string) =>
-      api<ConciergeReply>("/api/v1/ai/concierge", { json: { town_id: TOWN, message, locale, use_ai: useAI } }),
-    onSuccess: (reply) => {
-      setMsgs((m) => [...m, { role: "assistant", reply }]);
-      if (speakAnswers) speak(reply.answer);
-    },
-    onError: (e) => setMsgs((m) => [...m, { role: "error", text: errorMessage(e) }]),
-  });
-
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs, ask.isPending]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs, rulesPending]);
   useEffect(() => () => {
     recRef.current?.stop();
     stream?.getTracks().forEach((t) => t.stop());
@@ -162,10 +153,9 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
 
   const send = (q: string) => {
     const s = q.trim();
-    if (!s || ask.isPending) return;
-    setMsgs((m) => [...m, { role: "user", text: s }]);
+    if (!s || rulesPending) return;
     setText("");
-    ask.mutate(s);
+    void chatSend(s, { locale, useAI, onAnswer: (r) => { if (speakAnswers) speak(r.answer); } });
   };
 
   const startListening = async () => {
@@ -226,16 +216,19 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
             </div>
           </div>
         )}
-        {msgs.map((m, i) =>
+        {msgs.map((m) =>
           m.role === "user" ? (
-            <div key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-forest px-4 py-2.5 text-white">{m.text}</div>
+            <div key={m.id} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-forest px-4 py-2.5 text-white">{m.text}</div>
           ) : m.role === "error" ? (
-            <div key={i} role="alert" className="rounded-2xl bg-alert-50 px-4 py-3 text-alert">{m.text}</div>
+            <div key={m.id} role="alert" className="rounded-2xl bg-alert-50 px-4 py-3 text-alert">{m.text}</div>
           ) : (
-            <Answer key={i} reply={m.reply} onAction={runAction} onSpeak={ttsOK ? speak : undefined} />
+            <div key={m.id} className="space-y-2">
+              <Answer reply={m.reply} onAction={runAction} onSpeak={ttsOK ? speak : undefined} />
+              {m.model && <ModelAnswer model={m.model} onAction={runAction} onSpeak={ttsOK ? speak : undefined} />}
+            </div>
           ),
         )}
-        {ask.isPending && <div className="w-fit animate-pulse rounded-2xl bg-sand px-4 py-2.5 text-ink-muted">{useAI ? "Asking the AI model (can take up to a minute)…" : "Looking up published records…"}</div>}
+        {rulesPending && <div className="w-fit animate-pulse rounded-2xl bg-sand px-4 py-2.5 text-ink-muted">Looking up published records…</div>}
         <div ref={endRef} />
       </div>
 
@@ -270,16 +263,17 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
         ) : (
           <span className="sr-only">Voice input is not supported in this browser; please type.</span>
         )}
-        <Button type="submit" disabled={!text.trim() || ask.isPending} aria-label="Send question"><Send className="h-5 w-5" aria-hidden /></Button>
+        <Button type="submit" disabled={!text.trim() || rulesPending} aria-label="Send question"><Send className="h-5 w-5" aria-hidden /></Button>
       </form>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
         {caps.data?.ai.available ? (
           <label className="inline-flex items-center gap-1.5">
-            <input type="checkbox" className="accent-forest" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} />
-            <Sparkles className="h-3.5 w-3.5" aria-hidden /> Use AI model ({caps.data.ai.model}, slower)
+            <input type="checkbox" className="accent-forest" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} data-testid="use-ai" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden /> Also ask the AI model ({caps.data.ai.model}
+            {caps.data.ai.fallback_provider?.configured ? `, fallback ${caps.data.ai.fallback_provider.model}` : ""}) - rule-based answer shows first
           </label>
         ) : (
-          <span>AI model not configured - rule-based answers</span>
+          <span>AI model not configured on this server - answers are rule-based from published records</span>
         )}
         {ttsOK && (
           <>
@@ -298,7 +292,7 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
             )}
           </>
         )}
-        {!Rec && <span>Voice input not supported in this browser</span>}
+        {!Rec && <span>Voice input needs a browser with speech recognition (e.g. Chrome or Edge) - typing works everywhere</span>}
       </div>
     </div>
   );
@@ -316,11 +310,13 @@ function Answer({ reply, onAction, onSpeak }: { reply: ConciergeReply; onAction:
   return (
     <div className="rounded-2xl rounded-bl-md border border-line bg-paper p-4 shadow-[var(--shadow-soft)]" data-testid="concierge-answer">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {reply.mode === "live" ? <Badge tone="lake">AI answer · grounded</Badge> : <Badge tone="verified">Rule-based · from published records</Badge>}
-        {reply.ai_status?.startsWith("fallback") && <Badge tone="sample">AI unavailable - fallback</Badge>}
+        {reply.mode === "live"
+          ? <Badge tone="lake">{reply.answered_by?.kind === "fallback" ? "Fallback model" : "AI model"} · {reply.answered_by?.model ?? "model"} · grounded</Badge>
+          : <Badge tone="verified">Rule-based · from published records</Badge>}
       </div>
       <p className="whitespace-pre-line">{reply.answer}</p>
       {reply.notice && <p className="mt-2 text-xs text-ink-muted">{reply.notice}</p>}
+      {reply.ai_note && <p className="mt-1 text-xs text-ink-muted">{reply.ai_note}</p>}
       {reply.action && (
         <Button size="sm" variant="gold" className="mt-3" onClick={() => onAction(reply.action!)}>
           {reply.action.label} <ArrowRight className="h-4 w-4" aria-hidden />
@@ -360,6 +356,42 @@ function Answer({ reply, onAction, onSpeak }: { reply: ConciergeReply; onAction:
           <Button size="sm" variant="ghost" onClick={() => onSpeak(reply.answer)} aria-label="Repeat answer"><Repeat className="h-4 w-4" aria-hidden /></Button>
         </div>
       )}
+    </div>
+  );
+}
+
+function useElapsed(since: number, running: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [running]);
+  return Math.max(0, Math.round((now - since) / 1000));
+}
+
+function ModelAnswer({ model, onAction, onSpeak }: { model: ModelTry; onAction: (a: ConciergeAction) => void; onSpeak?: (t: string) => void }) {
+  const secs = useElapsed(model.startedAt, model.status === "pending");
+  if (model.status === "pending") {
+    return (
+      <div className="flex items-center gap-2 rounded-2xl border border-dashed border-lake/40 bg-lake-50 px-4 py-2.5 text-sm text-lake-700" role="status" data-testid="model-pending">
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        Asking the AI model… {secs}s. The answer above is ready to use; you can keep browsing.
+      </div>
+    );
+  }
+  const took = model.finishedAt ? Math.round((model.finishedAt - model.startedAt) / 1000) : null;
+  if (model.status === "failed") {
+    return (
+      <p className="rounded-2xl bg-sand/70 px-4 py-2.5 text-sm text-ink-muted" data-testid="model-failed">
+        AI model did not answer{took !== null ? ` (after ${took}s)` : ""}: {model.error} The rule-based answer above stands.
+      </p>
+    );
+  }
+  return (
+    <div data-testid="model-answer">
+      <p className="mb-1 text-xs font-semibold text-lake-700">AI model answer{took !== null ? ` · ${took}s` : ""}</p>
+      <Answer reply={model.reply!} onAction={onAction} onSpeak={onSpeak} />
     </div>
   );
 }

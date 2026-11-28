@@ -5,18 +5,48 @@ import tailwindcss from "@tailwindcss/vite";
 
 const API = process.env.CIVICVERSE_API ?? "http://127.0.0.1:8103";
 
+// Content-Security-Policy for the web app. MapLibre needs blob: workers and (optionally) OpenFreeMap tiles,
+// sprites and glyphs; React/MapLibre set inline styles. Dev mode additionally needs Vite's inline
+// React-refresh preamble and the HMR websocket, so only the dev policy allows inline scripts.
+const TILES = "https://tiles.openfreemap.org";
+function csp(dev: boolean) {
+  return [
+    "default-src 'self'",
+    `script-src 'self'${dev ? " 'unsafe-inline'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${TILES}`,
+    "font-src 'self' data:",
+    `connect-src 'self' ${TILES}${dev ? " ws: wss:" : ""}`,
+    "worker-src 'self' blob:",
+    "child-src blob:",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+const securityHeaders = (dev: boolean) => ({
+  "Content-Security-Policy": csp(dev),
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), geolocation=(self), microphone=(self)",
+});
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5175,
     strictPort: true,
+    headers: securityHeaders(true),
     proxy: {
       "/api": { target: API, changeOrigin: false },
       "/healthz": { target: API },
       "/readyz": { target: API },
     },
   },
-  preview: { port: 5175, strictPort: true, proxy: { "/api": { target: API } } },
+  preview: { port: 5175, strictPort: true, headers: securityHeaders(false), proxy: { "/api": { target: API } } },
   build: {
     chunkSizeWarningLimit: 1200,
     rollupOptions: { output: { manualChunks: { maplibre: ["maplibre-gl"] } } },

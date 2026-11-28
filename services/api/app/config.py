@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = Field(default=40.0, alias="AI_TIMEOUT_SECONDS")
     ai_max_requests_per_session: int = Field(default=25, alias="AI_MAX_REQUESTS_PER_SESSION")
     ai_max_concurrent: int = Field(default=2, alias="AI_MAX_CONCURRENT")
+    # Interactive calls (concierge, category suggestion) use a short timeout and no retries.
+    ai_interactive_timeout_seconds: float = Field(default=12.0, alias="AI_INTERACTIVE_TIMEOUT_SECONDS")
+    # Optional fallback OpenAI-compatible provider, tried once when the primary fails.
+    ai_fallback_base_url: str = Field(default="", alias="AI_FALLBACK_BASE_URL")
+    ai_fallback_api_key: str = Field(default="", alias="AI_FALLBACK_API_KEY", repr=False)
+    ai_fallback_model: str = Field(default="", alias="AI_FALLBACK_MODEL")
 
     # Upload limits
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, alias="MAX_UPLOAD_BYTES")
@@ -57,6 +63,11 @@ class Settings(BaseSettings):
     @property
     def ai_configured(self) -> bool:
         return self.ai_mode == "live" and bool(self.ai_base_url and self.ai_api_key and self.ai_model)
+
+    @property
+    def ai_fallback_configured(self) -> bool:
+        return self.ai_mode == "live" and bool(self.ai_fallback_base_url and self.ai_fallback_api_key
+                                               and self.ai_fallback_model)
 
 
 @lru_cache

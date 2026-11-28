@@ -20,7 +20,17 @@ const BOUNDS = { minLon: -80.575, minLat: 43.505, maxLon: -80.535, maxLat: 43.55
 const MAX_BYTES = 8 * 1024 * 1024;
 
 interface Attachment { id: string; url: string; width: number; height: number; size: number; mime: string }
-interface Suggestion { suggested_category: string; short_summary: string; suggested_priority: string; rationale: string; source: string; ai_status?: string }
+interface Suggestion {
+  suggested_category: string; short_summary: string; suggested_priority: string; rationale: string; source: string;
+  ai_status?: string; ai_note?: string | null; answered_by?: { kind: string; model: string | null };
+}
+interface AITry { status: "pending" | "done" | "failed"; startedAt: number; finishedAt?: number; result?: Suggestion; error?: string }
+
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
+  return <>{Math.max(0, Math.round((now - since) / 1000))}s</>;
+}
 
 const schema = z.object({
   category: z.enum(["roads", "lighting", "waste", "parks", "accessibility", "other"], { errorMap: () => ({ message: "Choose a category" }) }),
@@ -130,11 +140,21 @@ export default function Report() {
     );
   };
 
+  const [aiTry, setAiTry] = useState<AITry | null>(null);
+  // Keyword rules answer at once; the optional AI suggestion runs in the background and never blocks Submit.
   const classify = useMutation({
-    mutationFn: (description: string) => api<Suggestion>("/api/v1/issues/drafts/classify", { json: { description, use_ai: useAI, attachment_id: att?.id } }),
-    onSuccess: (s) => {
+    mutationFn: (description: string) => api<Suggestion>("/api/v1/issues/drafts/classify", { json: { description, use_ai: false, attachment_id: att?.id } }),
+    onSuccess: (s, description) => {
       setSuggestion(s);
       if (!form.getValues("category")) form.setValue("category", s.suggested_category as FormValues["category"], { shouldValidate: true });
+      if (!useAI) return;
+      const startedAt = Date.now();
+      setAiTry({ status: "pending", startedAt });
+      api<Suggestion>("/api/v1/issues/drafts/classify", { json: { description, use_ai: true, attachment_id: att?.id } })
+        .then((r) => setAiTry(r.source === "ai"
+          ? { status: "done", startedAt, finishedAt: Date.now(), result: r }
+          : { status: "failed", startedAt, finishedAt: Date.now(), error: r.ai_note ?? "The model did not answer." }))
+        .catch((e) => setAiTry({ status: "failed", startedAt, finishedAt: Date.now(), error: errorMessage(e) }));
     },
   });
 
@@ -223,7 +243,7 @@ export default function Report() {
             </div>
           </div>
           {uploadErr && <p role="alert" className="mt-3 font-semibold text-alert">{uploadErr}</p>}
-          <p className="mt-4 text-sm text-ink-muted">Photo analysis: not available (the configured AI model is text-only). You will choose the category yourself, with an optional suggestion from your description.</p>
+          <p className="mt-4 text-sm text-ink-muted">The photo is not analysed automatically: the AI model available to this demo reads text only. You pick the category, with an optional suggestion from your description in step 3.</p>
           <div className="mt-6 flex justify-between">
             <span />
             <div className="flex gap-2">
@@ -272,18 +292,39 @@ export default function Report() {
                 <p id="desc-help" className="text-sm text-ink-muted">Do not include names, phone numbers, licence plates or private addresses.</p>
                 {form.formState.errors.description && <p id="desc-err" role="alert" className="font-semibold text-alert">{form.formState.errors.description.message}</p>}
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <Button type="button" size="sm" variant="secondary" disabled={classify.isPending || form.watch("description").trim().length < 3}
+                  <Button type="button" size="sm" variant="secondary" disabled={classify.isPending || aiTry?.status === "pending" || form.watch("description").trim().length < 3}
+                    title={form.watch("description").trim().length < 3 ? "Type a few words first" : undefined}
                     onClick={() => classify.mutate(form.getValues("description"))}>
                     <Sparkles className="h-4 w-4" aria-hidden /> {classify.isPending ? "Suggesting…" : "Suggest a category"}
                   </Button>
-                  <label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" className="accent-forest" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} /> also ask the AI model (text only; slower)</label>
+                  <label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" className="accent-forest" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} /> also ask the AI model (text only; runs in the background)</label>
                 </div>
                 {classify.isError && <p className="mt-1 text-sm text-alert">{errorMessage(classify.error)}</p>}
                 {suggestion && (
                   <div className="mt-3 rounded-2xl bg-lake-50 p-3 text-sm text-lake-700" data-testid="suggestion">
                     <p><strong>Suggested:</strong> {ISSUE_CATEGORIES.find((c) => c.value === suggestion.suggested_category)?.label} · priority “{suggestion.suggested_priority}” <Badge tone="neutral">{suggestion.source === "ai" ? "AI suggestion" : "keyword rules"}</Badge></p>
                     <p className="mt-1">{suggestion.rationale}</p>
-                    <p className="mt-1 text-xs">A suggestion for sorting only - not an official assessment. You can change the category; staff decide the final category and priority.{suggestion.ai_status?.startsWith("fallback") ? " (AI unavailable, rules used.)" : ""}</p>
+                    <p className="mt-1 text-xs">A suggestion for sorting only - not an official assessment. You can change the category; staff decide the final category and priority.</p>
+                  </div>
+                )}
+                {aiTry?.status === "pending" && (
+                  <p className="mt-2 flex items-center gap-2 text-sm text-lake-700" role="status" data-testid="ai-suggest-pending">
+                    <Sparkles className="h-4 w-4 animate-pulse" aria-hidden /> Asking the AI model… <Elapsed since={aiTry.startedAt} />. You can submit without waiting.
+                  </p>
+                )}
+                {aiTry?.status === "failed" && (
+                  <p className="mt-2 text-sm text-ink-muted">AI model did not answer{aiTry.finishedAt ? ` (after ${Math.round((aiTry.finishedAt - aiTry.startedAt) / 1000)}s)` : ""}: {aiTry.error} The keyword suggestion stands.</p>
+                )}
+                {aiTry?.status === "done" && aiTry.result && (
+                  <div className="mt-2 rounded-2xl border border-lake/30 bg-paper p-3 text-sm" data-testid="ai-suggestion">
+                    <p><strong>AI suggestion</strong> ({aiTry.result.answered_by?.kind === "fallback" ? "fallback model" : "model"} {aiTry.result.answered_by?.model}):{" "}
+                      {ISSUE_CATEGORIES.find((c) => c.value === aiTry.result!.suggested_category)?.label} · priority “{aiTry.result.suggested_priority}”</p>
+                    <p className="mt-1 text-ink-muted">{aiTry.result.rationale}</p>
+                    {aiTry.result.ai_note && <p className="mt-1 text-xs text-ink-muted">{aiTry.result.ai_note}</p>}
+                    <Button type="button" size="sm" variant="secondary" className="mt-2"
+                      onClick={() => { setSuggestion(aiTry.result!); form.setValue("category", aiTry.result!.suggested_category as FormValues["category"], { shouldValidate: true }); }}>
+                      Use this category
+                    </Button>
                   </div>
                 )}
               </div>

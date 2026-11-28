@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 
-from ..providers.ai import AIUnavailable, get_provider
+from ..providers.ai import AIUnavailable, describe_attempts, get_provider
 from .issues import CATEGORIES, PRIORITIES
 
 RULES: list[tuple[str, list[str]]] = [
@@ -63,6 +63,7 @@ CLASSIFY_TOOL = {
 
 def classify(description: str, *, use_ai: bool, session_key: str | None) -> dict:
     base = rules(description)
+    base.update(answered_by={"kind": "rules", "model": None}, ai_attempts=[], ai_note=None)
     provider = get_provider()
     if not use_ai or not provider.available:
         base["ai_status"] = "not_used" if not use_ai else "unavailable"
@@ -79,9 +80,11 @@ def classify(description: str, *, use_ai: bool, session_key: str | None) -> dict
     try:
         res = provider.generate(messages, tools=[CLASSIFY_TOOL],
                                 tool_choice={"type": "function", "function": {"name": "suggest_triage"}},
-                                session_key=session_key, max_tokens=1500, retries=0, timeout=45)
+                                session_key=session_key, max_tokens=1500, retries=0)
     except AIUnavailable as exc:
         base["ai_status"] = f"fallback:{exc.reason}"
+        base["ai_attempts"] = exc.attempts
+        base["ai_note"] = (describe_attempts(exc.attempts) or "Model unavailable") + ". Keyword rules used."
         return base
     args = next((c["arguments"] for c in res.tool_calls if c["name"] == "suggest_triage"), None)
     if args is None and res.content:
@@ -93,9 +96,16 @@ def classify(description: str, *, use_ai: bool, session_key: str | None) -> dict
     if not isinstance(args, dict) or args.get("suggested_category") not in CATEGORIES \
             or args.get("suggested_priority") not in PRIORITIES:
         base["ai_status"] = "fallback:invalid_output"
+        base["ai_attempts"] = res.attempts
+        base["ai_note"] = f"The model ({res.model or 'unreported model'}) reply was not usable. Keyword rules used."
         return base
+    note = None
+    if res.role == "fallback":
+        note = describe_attempts(res.attempts) + f"; suggested by the fallback provider (reported model: {res.model or 'not reported'})."
     return {"suggested_category": args["suggested_category"],
             "short_summary": str(args.get("short_summary", ""))[:120],
             "suggested_priority": args["suggested_priority"],
             "rationale": str(args.get("rationale", ""))[:240],
-            "source": "ai", "is_official": False, "ai_status": "ok"}
+            "source": "ai", "is_official": False, "ai_status": "ok",
+            "answered_by": {"kind": res.role, "model": res.model or "not reported by provider"},
+            "ai_attempts": res.attempts, "ai_note": note}

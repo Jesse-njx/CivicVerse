@@ -143,6 +143,8 @@ export default function TownMap(props: Props) {
     }
     let cancelled = false;
     let map: MLMap | null = null;
+    // Re-creating the map (basemap / 3D switch) must re-run the marker and pin effects once it is ready again.
+    setStatus("loading");
     (async () => {
       try {
         const [ml, geo] = await Promise.all([import("maplibre-gl"), loadTownGeo()]);
@@ -353,7 +355,7 @@ export default function TownMap(props: Props) {
         return;
       }
       if (!pinMarker.current) {
-        pinMarker.current = new ml.Marker({ color: "#164E45", draggable: true }).setLngLat([props.pin.lon, props.pin.lat]).addTo(map);
+        pinMarker.current = new ml.Marker({ color: "#164E45", draggable: !!propsRef.current.onPin }).setLngLat([props.pin.lon, props.pin.lat]).addTo(map);
         pinMarker.current.on("dragend", () => {
           const ll = pinMarker.current!.getLngLat();
           propsRef.current.onPin?.({ lat: ll.lat, lon: ll.lng });

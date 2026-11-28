@@ -8,6 +8,7 @@ import { fmtDateTime, ISSUE_CATEGORIES, relTime, STATUS_LABEL } from "../lib/for
 import { roleOf, useSession } from "../lib/session";
 import { useLive, usePollInterval } from "../lib/live";
 import DemoLogin from "../components/DemoLogin";
+import TownMap from "../components/TownMap";
 import { Button, Empty, ErrorState, Notice, PageHeader, Spinner, StatusBadge } from "../components/ui";
 
 const PUBLIC_STEPS = ["submitted", "acknowledged", "assigned", "in_progress", "resolved"] as const;
@@ -150,6 +151,7 @@ function Detail() {
                 <label htmlFor="add" className="font-bold">Add more details</label>
                 <textarea id="add" rows={3} maxLength={1000} value={addition} onChange={(e) => setAddition(e.target.value)} className="w-full rounded-2xl border border-line bg-cream px-4 py-3" />
                 <Button type="submit" size="sm" disabled={add.isPending || addition.trim().length < 3}>{add.isPending ? "Saving…" : "Add details"}</Button>
+                {addition.trim().length < 3 && <span className="ml-2 text-xs text-ink-muted">Type at least 3 characters.</span>}
                 {add.isError && <p role="alert" className="text-sm font-semibold text-alert">{errorMessage(add.error)}</p>}
               </form>
             ) : <p className="mt-3 text-sm text-ink-muted">Details can be added until staff assign the work.</p>}
@@ -178,6 +180,10 @@ function Detail() {
               <figcaption className="px-3 py-1.5 text-xs text-ink-muted">Metadata removed · private (you and staff only)</figcaption>
             </figure>
           ))}
+          <div className="h-48 overflow-hidden rounded-2xl border border-line">
+            <TownMap variant="picker" pin={{ lat: i.location.lat, lon: i.location.lon }} className="h-full w-full"
+              ariaLabel={`Map showing the reported location, ${i.location.lat.toFixed(5)}, ${i.location.lon.toFixed(5)}`} />
+          </div>
           <div className="rounded-2xl border border-line bg-paper p-4 text-sm">
             <p className="flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden /> <span className="font-mono">{i.location.lat.toFixed(5)}, {i.location.lon.toFixed(5)}</span></p>
             <p className="mt-1 flex items-center gap-1"><UserRound className="h-4 w-4" aria-hidden /> {i.assigned_staff ? `Assigned to ${i.assigned_staff.display_name}` : "Not assigned yet"}</p>

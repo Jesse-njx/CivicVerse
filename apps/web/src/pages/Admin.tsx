@@ -183,6 +183,11 @@ function Kpis({ m }: { m?: Metrics }) {
 
 function LiveFeed() {
   const feed = useLive((s) => s.feed);
+  const recent = useQuery({
+    queryKey: ["admin", "audit-recent"],
+    queryFn: ({ signal }) => api<{ items: { id: string; ts: string; actor: string | null; action: string }[] }>(`/api/v1/admin/audit?town_id=${TOWN}&limit=6`, { signal }),
+    enabled: feed.length === 0,
+  });
   const mode = useLive((s) => s.mode);
   return (
     <section aria-labelledby="feed-h" className="rounded-2xl border border-night-line bg-night-2 p-4">
@@ -191,7 +196,17 @@ function LiveFeed() {
         Live activity <span className="text-xs font-normal text-white/50">({mode === "sse" ? "server-sent events" : mode === "polling" ? "polling every 3 s" : "connecting"})</span>
       </h2>
       <ol className="mt-3 max-h-64 space-y-2 overflow-auto text-sm" aria-live="polite" data-testid="live-feed">
-        {feed.length === 0 && <li className="text-white/50">Waiting for activity in this browser session. New reports appear here instantly.</li>}
+        {feed.length === 0 && (
+          <>
+            <li className="text-white/50">No live events since this page opened. New reports appear here instantly. Recent audit entries:</li>
+            {recent.data?.items.slice(0, 6).map((a) => (
+              <li key={a.id} className="rounded-lg bg-night-3/60 px-3 py-2 text-white/70">
+                <span className="text-cyan">{a.action}</span> · {a.actor ?? "system"}
+                <span className="float-right text-xs text-white/45">{relTime(a.ts)}</span>
+              </li>
+            ))}
+          </>
+        )}
         {feed.map((e, idx) => (
           <li key={`${e.at}-${idx}`} className="rounded-lg bg-night-3 px-3 py-2">
             <span className="font-mono text-cyan">{e.public_ref ?? e.issue_id?.slice(0, 8)}</span>{" "}
@@ -394,6 +409,7 @@ function Content({ isAdmin }: { isAdmin: boolean }) {
         </ul>
       </section>
       <aside className="space-y-4">
+        <SourceCheck isAdmin={isAdmin} />
         {preview && (
           <div className="rounded-2xl border border-cyan/40 bg-night-2 p-4" role="dialog" aria-labelledby="pv-h">
             <h3 id="pv-h" className="font-semibold text-cyan">Preview before you {preview.action}</h3>
@@ -413,7 +429,8 @@ function Content({ isAdmin }: { isAdmin: boolean }) {
             <input id="nt" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className="w-full rounded-lg border border-night-line bg-night-3 px-2 py-2" />
             <label htmlFor="nb" className="block text-sm">Text</label>
             <textarea id="nb" value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={4000} className="w-full rounded-lg border border-night-line bg-night-3 px-2 py-2" />
-            <Button size="sm" variant="gold" type="submit" disabled={create.isPending || title.trim().length < 3 || body.trim().length < 3}>Save draft</Button>
+            <Button size="sm" variant="gold" type="submit" disabled={create.isPending || title.trim().length < 3 || body.trim().length < 3}
+              title={title.trim().length < 3 || body.trim().length < 3 ? "Title and text need at least 3 characters" : undefined}>Save draft</Button>
             {create.isError && <p className="text-sm text-alert">{errorMessage(create.error)}</p>}
             <p className="text-xs text-white/45">Drafts are labelled “Sample” and never shown publicly until published.</p>
           </form>
@@ -444,6 +461,47 @@ function AuditLog() {
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+interface JobEventRow { id: string; seq: number; stage: string; status: string; progress: number; message: string | null; ts: string }
+
+/** Re-checks every verified official source page (allowlisted hosts only) and compares checksums. Real network calls. */
+function SourceCheck({ isAdmin }: { isAdmin: boolean }) {
+  const [jobId, setJobId] = useState<string | null>(null);
+  const start = useMutation({
+    mutationFn: () => api<{ job_id: string }>(`/api/v1/admin/imports?town_id=${TOWN}`, { json: { source_key: "official-pages" }, idempotencyKey: newKey() }),
+    onSuccess: (r) => setJobId(r.job_id),
+  });
+  const events = useQuery({
+    queryKey: ["admin", "job", jobId],
+    enabled: !!jobId,
+    queryFn: ({ signal }) => api<{ items: JobEventRow[]; status: string }>(`/api/v1/admin/jobs/${jobId}/events`, { signal }),
+    refetchInterval: (q) => (q.state.data && ["succeeded", "failed", "cancelled"].includes(q.state.data.status) ? false : 1000),
+  });
+  const items = events.data?.items ?? [];
+  const progress = items.length ? items[items.length - 1].progress : 0;
+  const running = !!jobId && !["succeeded", "failed", "cancelled"].includes(events.data?.status ?? "queued");
+  return (
+    <section className="rounded-2xl border border-night-line bg-night-2 p-4" aria-labelledby="sc-h" data-testid="source-check">
+      <h3 id="sc-h" className="font-semibold">Official source check</h3>
+      <p className="mt-1 text-sm text-white/60">Fetches each verified page on woolwich.ca / regionofwaterloo.ca and compares it with the stored checksum. Changes are flagged for review, never auto-published.</p>
+      {isAdmin ? (
+        <Button size="sm" variant="gold" className="mt-3" disabled={start.isPending || running} onClick={() => start.mutate()}>
+          {running ? `Checking… ${progress}%` : "Run source check"}
+        </Button>
+      ) : <p className="mt-2 text-sm text-white/50">Only the Admin role can run this (the API enforces it).</p>}
+      {start.isError && <p className="mt-2 text-sm text-alert">{errorMessage(start.error)}</p>}
+      {jobId && (
+        <>
+          <div className="mt-3 h-1.5 rounded-full bg-night-3"><div className="h-1.5 rounded-full bg-cyan transition-all" style={{ width: `${progress}%` }} /></div>
+          <p className="mt-1 text-xs text-white/50">Job {events.data?.status ?? "queued"}</p>
+          <ol className="mt-2 max-h-56 space-y-1 overflow-auto font-mono text-xs">
+            {items.filter((e) => e.message).map((e) => <li key={e.id} className="rounded bg-night-3 px-2 py-1">{e.message}</li>)}
+          </ol>
+        </>
+      )}
     </section>
   );
 }

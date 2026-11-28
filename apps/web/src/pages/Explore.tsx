@@ -48,7 +48,11 @@ function PlaceDetail({ p, origin, onClose }: { p: Place; origin: { lat: number; 
             <div className="flex gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-lake" aria-hidden />
               <dd><code className="text-sm">{p.hours.osm_opening_hours}</code><span className="block text-xs text-ink-muted">Hours from {p.hours.source}. Confirm with the business.</span></dd></div>
           )}
-          {!p.hours && <div className="text-sm text-ink-muted">Opening hours: not shown (no verified source).</div>}
+          {!p.hours && (
+            <div className="text-sm text-ink-muted">
+              Opening hours are not recorded in OpenStreetMap{p.phone ? <> - call <a className="underline" href={`tel:${p.phone.replace(/[^0-9+]/g, "")}`}>{p.phone}</a></> : p.website ? <> - see <a className="underline" href={p.website} target="_blank" rel="noopener noreferrer">their website</a></> : " and no verified source lists them"}.
+            </div>
+          )}
           {p.accessibility?.wheelchair && <div className="text-sm"><Badge tone="community">Wheelchair: {p.accessibility.wheelchair}</Badge> <span className="text-xs text-ink-muted">per {p.accessibility.source}</span></div>}
           {dist !== null && <div className="text-sm text-ink-muted">About {dist < 1000 ? `${Math.round(dist / 10) * 10} m` : `${(dist / 1000).toFixed(1)} km`} in a straight line (not a walking time).</div>}
         </dl>

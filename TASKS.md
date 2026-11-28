@@ -19,9 +19,11 @@ Chrome. Nothing here is connected to the Township of Woolwich.
 | Public pages: home with 3D miniature, explore (map + list, categories, search, distance sort), services, events (today / weekend / calendar, `.ics`), businesses | Done | pytest for APIs, screenshots at 3 sizes |
 | Search: SQLite FTS5 bm25 over published records | Done | pytest |
 | Concierge: rule-based grounded answers with citations, map highlight, report draft, emergency 9-1-1 notice | Done | pytest, headless walk-through |
-| Concierge live LLM mode (GLM 5.3 via OpenAI-compatible API), opt-in per question | Done, slow | One live call succeeded (about 95 s). Validation and fallback tested with fakes |
-| Category suggestion: keyword rules, optional LLM | Done | pytest |
-| Source freshness job (allowlisted official pages, checksum compare) | Done (API only, no UI button) | pytest with mocked transport |
+| Concierge live LLM mode, opt-in per question, shown after the instant rules answer with an elapsed timer | Done | Live: one call answered by the primary in 11.3 s (reported model `spur-glm-5-3`); an earlier call took about 95 s. Validation tested with fakes |
+| Fallback chain: primary (12 s, no retries) → fallback once → rules; 402 skipped quietly for 10 min; answer labelled with the reported model | Done | pytest `test_ai_fallback.py` (5 tests, MockTransport). The live fallback path was not exercised: the fallback key returned 402 in the coordinator's test |
+| Category suggestion: keyword rules instantly, optional LLM in the background (never blocks Submit) | Done | pytest |
+| Official source check button (admin console → Content) | Done | Runs the allowlisted page check job with live progress; not covered by E2E (needs internet) |
+| Source freshness job (allowlisted official pages, checksum compare) | Done | pytest with mocked transport |
 | Health: `/healthz`, `/readyz`, `/api/v1/capabilities`, Problem Details errors, request ids | Done | pytest |
 | Accessibility: text size, high contrast, reduced motion, keyboard focus rings, skip link, list equivalents for maps, 390 px layout | Done | screenshots at 390 px, no horizontal scroll on 9 routes; no screen-reader audit was run |
 | Voice: browser speech synthesis (read aloud) and speech recognition with a consent step | Done, not verified | Needs a real browser with a microphone; not exercised in headless tests |
@@ -47,6 +49,5 @@ Chrome. Nothing here is connected to the Township of Woolwich.
 | Postgres / docker-compose | Files in `infra/` provided, never run. SQLite is the verified path. |
 | Real authentication | Sample roles only (`DEMO_MODE`). No passwords, no OIDC. |
 | Email/SMS notifications | Not built. In-app and live updates only. |
-| Import job UI | The admin API exists (`POST /api/v1/admin/imports`), but the console has no button for it. |
 | Vector search, PostGIS routing | Not built. Distances are straight-line and labelled that way. |
-| Content Security Policy header | Not set (see docs/threat-model.md). |
+| Content Security Policy | Set on the web app (Vite dev and preview) and the API. The dev policy allows inline scripts for Vite's React refresh; the preview/production policy does not. |

@@ -26,7 +26,7 @@ Two processes, one database:
 | Search | `services/search.py` | FTS5 bm25 over published places, services, events and businesses. Rebuilt on seed and on publish. |
 | Concierge | `services/concierge.py`, `routers/assist.py` | Emergency regex returns a static 9-1-1 notice first. Default answers come from rules over search results. Optional LLM mode must answer through a `respond` tool; citations are checked against the retrieved records and actions against a whitelist, or the rules answer is used instead. |
 | Classification | `services/classify.py` | Keyword rules, optional LLM `suggest_triage` tool. Suggestions are stored separately from the resident's chosen category. |
-| AI provider | `providers/ai.py` | OpenAI-compatible client with timeout, retries with Retry-After, a concurrency semaphore, per-session quota, circuit breaker and usage counters. |
+| AI provider | `providers/ai.py` | `ChainProvider`: primary OpenAI-compatible client (12 s, no retries) → optional fallback client, once, on timeout/5xx/429/402/network errors → callers use rules. HTTP 402 makes that provider fail fast for 10 minutes. Results carry the model id the provider reported and the failed attempts, which the API returns as `answered_by`, `ai_attempts` and `ai_note`. Each client also has a concurrency semaphore, per-session quota, circuit breaker and usage counters. |
 | Jobs | `jobs/executor.py`, `providers/data.py` | Bounded thread pool. The "source freshness check" job fetches allowlisted official pages (https only, two hosts, no redirects) and compares checksums. Orphaned jobs are failed at startup. |
 | Live | `services/broker.py`, `GET /api/v1/me/events` | In-process SSE broker. Per-user and per-town-staff queues, Last-Event-ID replay from the notifications table, 15 s heartbeat, connection caps. |
 | Ops | `routers/health.py`, `routers/demo.py`, `main.py` | `/healthz`, `/readyz` (DB check), `/api/v1/capabilities`, JSON logs with request ids, security headers, `no-store` on private routes, and `/api/v1/demo/reset` (staff/admin of the demo workspace only). |
@@ -60,6 +60,7 @@ resident POST /api/v1/issues ──┐            staff POST /admin/issues/{id}/
 
 - `lib/api.ts`: same-origin fetch wrapper (CSRF header on writes, Idempotency-Key, Problem Details → `ApiError`),
   XHR upload with progress, shared types.
+- `state/chat.ts`: concierge conversation store shared by the drawer and the full page. It requests the rules answer first, shows it, then runs the optional model request in the background, so navigation never cancels or waits on it.
 - `lib/live.ts`: one `EventSource` per signed-in tab, query invalidation, toasts, polling fallback.
 - `lib/session.ts`, `lib/queries.ts`, `lib/format.ts` (Toronto time), `lib/i18n.ts` (interface strings, EN/FR).
 - `components/TownMap.tsx`: MapLibre wrapper. Variants: hero (3D intro), explore, admin (dark, tickets and density),

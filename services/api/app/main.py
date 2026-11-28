@@ -85,6 +85,10 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("X-Frame-Options", "DENY")
+        # The API serves data, not pages: lock it down. Swagger UI (/docs, /redoc) loads its own CDN assets.
+        if not request.url.path.startswith(("/docs", "/redoc")):
+            response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(self), microphone=(self)")
         if request.url.path.startswith(PRIVATE_PREFIXES) and "no-store" not in response.headers.get("cache-control", ""):
             response.headers["Cache-Control"] = "no-store"
         if not request.url.path.endswith("/me/events"):

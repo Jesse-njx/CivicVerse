@@ -164,9 +164,10 @@ export default function Home() {
             <h2 id="today-title" className="text-2xl font-semibold text-forest">{t("Today in Town")}</h2>
             {dc && <p className="text-sm text-ink-muted">Demo calendar date: <strong>{new Date(dc.today + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</strong> - fixed so the demo is repeatable.</p>}
           </div>
-          <ul className="flex snap-x gap-3 overflow-x-auto pb-2 no-scrollbar">
+          {/* A wrapping grid, not a hidden-scrollbar strip: async inserts used to make scroll-snap jump to the last card. */}
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(ann.data?.items ?? []).map((a) => (
-              <li key={a.id} className="w-80 shrink-0 snap-start rounded-2xl border border-line bg-cream p-4">
+              <li key={a.id} className="rounded-2xl border border-line bg-cream p-4">
                 <div className="flex items-center gap-2">
                   <Megaphone className="h-4 w-4 text-gold-700" aria-hidden />
                   {a.is_sample ? <Badge tone="sample">Sample notice</Badge> : <Badge tone="verified">Township notice</Badge>}
@@ -176,8 +177,8 @@ export default function Home() {
                 {a.source?.url && <a className="mt-1 inline-block text-sm font-semibold text-forest underline" href={a.source.url} target="_blank" rel="noopener noreferrer">Official notice</a>}
               </li>
             ))}
-            {[...(today.data?.items ?? []), ...(weekend.data?.items ?? [])].slice(0, 6).map((e) => (
-              <li key={e.id + "t"} className="w-72 shrink-0 snap-start rounded-2xl border border-line bg-cream p-4">
+            {[...(today.data?.items ?? []), ...(weekend.data?.items ?? [])].slice(0, 5).map((e) => (
+              <li key={e.id + "t"} className="rounded-2xl border border-line bg-cream p-4">
                 <div className="flex items-center gap-2">
                   <CalendarDays className="h-4 w-4 text-lake" aria-hidden />
                   {e.is_sample ? <Badge tone="sample">Sample event</Badge> : <Badge tone="verified">Township listing</Badge>}
@@ -187,10 +188,11 @@ export default function Home() {
                 <p className="text-sm text-ink-muted">{fmtDateTime(e.start_at)}{e.venue ? ` · ${e.venue.name}` : ""}</p>
               </li>
             ))}
-            <li className="w-72 shrink-0 snap-start rounded-2xl border border-line bg-cream p-4">
+            <li className="rounded-2xl border border-line bg-cream p-4">
               <div className="flex items-center gap-2"><Library className="h-4 w-4 text-lake" aria-hidden /><Badge tone="verified">Library</Badge></div>
               <p className="mt-2 font-bold">St. Jacobs Library</p>
-              <p className="text-sm text-ink-muted">29 Queensway Dr · 519-664-3443. Branch hours: see rwlibrary.ca.</p>
+              <p className="text-sm text-ink-muted">29 Queensway Dr · 519-664-3443.</p>
+              <p className="mt-1 text-sm"><a className="font-semibold text-forest underline" href="https://www.rwlibrary.ca/" target="_blank" rel="noopener noreferrer">Branch hours (Region of Waterloo Library)</a> · <Link className="font-semibold text-forest underline" to="/explore?cat=library">On the map</Link></p>
             </li>
           </ul>
         </div>
