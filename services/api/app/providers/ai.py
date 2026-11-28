@@ -48,13 +48,14 @@ class AIResult:
 
 # Failures after which the chain tries the fallback provider.
 FALLBACK_REASONS = {"timeout", "network", "upstream_error", "rate_limited", "payment_required", "circuit_open", "busy",
-                    "bad_response"}
+                    "bad_response", "http_404"}
 REASON_TEXT = {
     "timeout": "timed out", "network": "could not be reached", "upstream_error": "returned a server error",
     "rate_limited": "was rate-limited", "payment_required": "has no credit (HTTP 402)",
     "circuit_open": "is paused after repeated failures", "busy": "was busy", "bad_response": "sent an unreadable reply",
     "session_quota_exceeded": "quota for this session is used up", "not_configured": "is not configured",
     "skipped_same_endpoint": "was skipped (same endpoint as the model that timed out)",
+    "http_404": "is not known to the provider (HTTP 404)",
 }
 
 
