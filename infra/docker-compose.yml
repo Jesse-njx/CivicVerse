@@ -1,4 +1,4 @@
-# Optional Postgres stack. NOT verified in this hackathon build (the verified path is ./scripts/dev.sh with SQLite).
+# Postgres stack: db + API + the production web build. Verified with `docker compose up --build` on 2026-11-28.
 # Usage: docker compose -f infra/docker-compose.yml up --build   ->  web http://localhost:5175, API http://localhost:8103
 services:
   db:
@@ -16,7 +16,7 @@ services:
     env_file: [../.env]
     environment:
       DATABASE_URL: postgresql+psycopg://civicverse:civicverse@db:5432/civicverse
-      PUBLIC_APP_ORIGIN: http://localhost:5175
+      PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:-http://localhost:5175}
     depends_on: { db: { condition: service_healthy } }
     ports: ["8103:8103"]
   web:

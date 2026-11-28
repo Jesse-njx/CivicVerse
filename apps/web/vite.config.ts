@@ -48,7 +48,15 @@ export default defineConfig({
       "/readyz": { target: API },
     },
   },
-  preview: { port: 5175, strictPort: true, headers: securityHeaders(false), proxy: { "/api": { target: API } } },
+  // The container image serves the production build with `vite preview`. Any Host is accepted there because the
+  // public hostname is not known at build time; the API still checks Origin against PUBLIC_APP_ORIGIN.
+  preview: {
+    port: 5175,
+    strictPort: true,
+    allowedHosts: true,
+    headers: securityHeaders(false),
+    proxy: { "/api": { target: API }, "/healthz": { target: API }, "/readyz": { target: API } },
+  },
   build: {
     chunkSizeWarningLimit: 1200,
     rollupOptions: { output: { manualChunks: { maplibre: ["maplibre-gl"] } } },

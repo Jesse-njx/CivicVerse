@@ -43,7 +43,7 @@ Copy `.env.example` to `.env` (gitignored). Everything is optional.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | SQLite at `var/civicverse.db` | Set a `postgresql+psycopg://` URL to use Postgres (not verified, see limits) |
+| `DATABASE_URL` | SQLite at `var/civicverse.db` | Set a `postgresql+psycopg://` URL to use Postgres (the Compose stack does; see limits) |
 | `PUBLIC_APP_ORIGIN`, `EXTRA_ALLOWED_ORIGINS` | `http://localhost:5175`, `http://127.0.0.1:5175` | Origin allowlist for state-changing requests |
 | `COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
 | `DEMO_MODE` | `true` | Enables sample-role login and the demo reset |
@@ -94,7 +94,7 @@ services/api/        FastAPI app (app/), Alembic migrations, pytest suite (tests
 fixtures/            St. Jacobs data: sources, places, services, events, announcements, photos, OSM GeoJSON
 scripts/dev.sh       the one-command start;  scripts/build_geojson.py rebuilds the map extract
 docs/                architecture, threat model, demo script, asset credits, screenshots
-infra/               optional docker-compose with Postgres (not verified)
+infra/               docker-compose with Postgres and the production web build
 ```
 
 ## Tests
@@ -144,7 +144,7 @@ Playwright uses its bundled Chromium if installed, otherwise the local Google Ch
   fallback and then to rules. The configured fallback key answered HTTP 402 (no credit) in the coordinator's test,
   so in practice the fallback currently ends in rules; no fallback answer has been observed.
 - The model is text-only: photos are never analysed. Category suggestions come from the description.
-- SQLite is the verified database. The Postgres compose file is provided but was not run.
+- SQLite is the database the automated tests use. The Docker Compose stack (`docker compose -f infra/docker-compose.yml up --build`, then http://localhost:5175) runs on Postgres and serves the production web build; it was built and run on 2026-11-28: demo sign-in, demo data load and a live AI call were checked by hand against the stack; the automated tests still run on SQLite only.
 - Geo queries are straight-line (haversine + bounding box), not routing.
 - 3D building heights are illustrative except the three OSM buildings that carry a mapped height. The 3D toggle on
   Explore extrudes the bundled OSM footprints; events are not pinned on the Explore map (they are on the Events page map).

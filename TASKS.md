@@ -55,7 +55,7 @@ Chrome. Nothing here is connected to the Township of Woolwich.
 | Photo analysis (vision) | Not available: the configured model is text-only. `/api/v1/capabilities` reports `vision.available = false`. |
 | Scenario Studio | Not built. |
 | French | Interface strings only (menus, headings). Service text stays in English, as the UI says. |
-| Postgres / docker-compose | Files in `infra/` provided, never run. SQLite is the verified path. |
+| Postgres / docker-compose | Built and run on 2026-11-28 (sample-role sign-in and a live concierge answer checked by hand). The automated tests still run on SQLite only. |
 | Real authentication | Sample roles only (`DEMO_MODE`). No passwords, no OIDC. |
 | Email/SMS notifications | Not built. In-app and live updates only. |
 | Vector search, PostGIS routing | Not built. Distances are straight-line and labelled that way. |
