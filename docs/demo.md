@@ -3,7 +3,32 @@
 Everything below was walked through in headless Chrome against `./scripts/dev.sh`. Steps 5-10 are also the automated
 Playwright test `apps/web/e2e/ticket-loop.spec.ts`.
 
-## Before you start
+## Guided Live demo (recommended, one window)
+
+1. Run `./scripts/demo.sh` (resets the demo workspace) and open http://localhost:5175.
+2. Press **Start live demo**. The page shows the resident side (left) and the staff side (right), each with its own
+   server session. On a phone the two sides are tabs; the guide switches to the side the next step needs.
+3. Follow the guide strip. It advances only on real events:
+
+| # | Side | Click | Advances when |
+|---|---|---|---|
+| 1 | Both | **Sign in both sides** (Resident A left, Staff right) | both sides report their signed-in persona |
+| 2 | Left | **Use the sample street-light photo** (phone: **Take a photo**) | the upload API returned the re-encoded photo |
+| 3 | Left | **Next: location** → **Pin at map centre** → **Next: details** | the wizard reached step 3 |
+| 4 | Left | Type the sentence (guide has **Copy a sentence**), **Suggest a category**, tick both boxes, **Submit request** | the create API returned a reference |
+| 5 | Left | **Track this request** | the left side opened `/requests/<id>` |
+| 6 | Right | Click the new reference at the top of the queue (it arrived live) | the staff ticket panel loaded it |
+| 7 | Right | **Acknowledge** | transition API succeeded |
+| 8 | Right | **Assign…** → **Confirm assignment** | assign API succeeded |
+| 9 | Right | **Start work** | transition API succeeded |
+| 10 | Right | **Mark resolved** | transition API succeeded |
+| 11 | Left | Hands off: status becomes **Resolved** | the left side received the live update |
+
+The finish card lists the recorded times. **Run again** restarts; **Reset demo data** (top right, runs as the staff
+side, with confirmation) restores the seed. The guide can be hidden (X) and shown again (**Show guide**).
+This path is the Playwright test `apps/web/e2e/live-demo.spec.ts`.
+
+## Manual two-window path (v1, still works)
 
 1. Run `./scripts/dev.sh` and wait for "CivicVerse is starting".
 2. Open two browser windows side by side. The right one must have its own cookies: use a private/incognito window
@@ -26,7 +51,7 @@ Playwright test `apps/web/e2e/ticket-loop.spec.ts`.
 | 8 | Left | Type: *The street light outside the theatre on King Street has been out for three nights.* Click **Suggest a category**. | Suggestion "Street light" from keyword rules. The radio is preselected and can be changed. |
 | 9 | Left | Tick both boxes and press **Submit request**. | Reference like `SJ-7K2QXD`. Right window: toast "New report ... in the staff queue" and the ticket at the top of the queue, no reload. |
 | 10 | Left | Click **Track this request**. Leave this window alone from now on. | Status "Submitted", timeline, private photo. |
-| 11 | Right | Click the new ticket in the queue. Then **Acknowledge** → **Assign…** → **Confirm assignment** → **Start work** → **Mark resolved**. | Each click is a real API call with optimistic locking. The state machine only offers legal next steps. |
+| 11 | Right | Open **Queue & map**, click the new ticket in the queue. Then **Acknowledge** → **Assign…** → **Confirm assignment** → **Start work** → **Mark resolved**. | Each click is a real API call with optimistic locking. The state machine only offers legal next steps. |
 | 12 | Left | Watch the status badge and timeline change to **Resolved** without touching the window. | Server-sent events push only the ticket ID and status. The page then re-reads the ticket from the API. |
 | 13 | Right | In the ticket panel, open **Audit record (from the API)** and click **Raw JSON**. Or open the **Audit log** tab. | Append-only audit rows with actor, action and request id. Transition rows are in the same JSON. |
 

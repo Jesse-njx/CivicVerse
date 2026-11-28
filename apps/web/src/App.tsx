@@ -12,6 +12,9 @@ import Report from "./pages/Report";
 import Requests, { RequestDetail } from "./pages/Requests";
 import Assistant from "./pages/Assistant";
 import Admin from "./pages/Admin";
+import LiveDemo from "./pages/LiveDemo";
+import CouncilReport from "./pages/CouncilReport";
+import { NoticeDetail } from "./pages/Notices";
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -58,6 +61,7 @@ export default function App() {
     <QueryClientProvider client={qc}>
       <BrowserRouter>
         <Routes>
+          <Route path="live-demo" element={<LiveDemo />} />
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="explore" element={<Explore />} />
@@ -71,6 +75,8 @@ export default function App() {
             <Route path="requests/:id" element={<RequestDetail />} />
             <Route path="assistant" element={<Assistant />} />
             <Route path="admin" element={<Admin />} />
+            <Route path="admin/report" element={<CouncilReport />} />
+            <Route path="notices/:id" element={<NoticeDetail />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

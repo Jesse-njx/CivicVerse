@@ -12,6 +12,9 @@ import { useAnnouncements, useEvents, usePlaces, useTown } from "../lib/queries"
 import { CATEGORY_LABEL, fmtDateTime } from "../lib/format";
 import { cardHref } from "../components/ConciergeChat";
 import { useUI } from "../state/ui";
+import { PANE } from "../lib/api";
+import { roleOf, useSession } from "../lib/session";
+import { greeting, HomeKpis, NeedsAttention, StartDemoLink, WeatherNow } from "../components/HomeConsole";
 
 function HeroSearch() {
   const t = useT();
@@ -104,29 +107,42 @@ export default function Home() {
   const landmarks = useMemo(() => (places.data?.items ?? []).filter((p) => p.landmark && p.location), [places.data]);
   const sel = landmarks.find((p) => p.id === selected) ?? null;
   const dc = town.data?.demo_calendar;
+  const session = useSession();
+  const role = roleOf(session.data);
+  const firstName = session.data?.user?.display_name.split(" ")[0];
+  const demoDate = dc ? new Date(dc.today + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : null;
 
   return (
     <>
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(242,179,107,0.18),transparent_55%)]" aria-hidden />
-        <div className="relative mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1480px] gap-8 px-4 pb-10 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:px-8 lg:pt-12">
-          <div className="flex flex-col justify-center">
-            <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-lake-700">St. Jacobs · Township of Woolwich, Ontario</p>
-            <h1 className="text-5xl font-semibold leading-[1.02] text-forest sm:text-6xl xl:text-7xl">{t("Your town, one place.")}</h1>
-            <p className="mt-5 max-w-xl text-xl text-ink-muted">
-              Find places, services and events, report a problem in under a minute, and follow it until it is fixed - all on one map of the village.
-            </p>
-            <div className="mt-7"><HeroSearch /></div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button size="lg" onClick={() => nav("/explore")}><Compass className="h-5 w-5" aria-hidden /> {t("Explore town")}</Button>
-              <Button size="lg" variant="secondary" onClick={() => nav("/services")}><Search className="h-5 w-5" aria-hidden /> {t("Find a service")}</Button>
-              <Button size="lg" variant="gold" onClick={() => nav("/report")}><TriangleAlert className="h-5 w-5" aria-hidden /> {t("Report an issue")}</Button>
+        <div className="relative mx-auto max-w-[1480px] px-4 pb-8 pt-6 lg:px-8 lg:pt-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-lake-700">St. Jacobs · Township of Woolwich, Ontario</p>
+              <h1 className="text-4xl font-semibold leading-[1.05] text-forest sm:text-5xl" data-testid="greeting">
+                {firstName ? `${greeting()}, ${firstName}.` : t("Your town, one place.")}
+              </h1>
+              <p className="mt-2 max-w-2xl text-lg text-ink-muted">
+                {role === "staff" || role === "admin"
+                  ? "Here is what needs attention in the demo workspace today."
+                  : "Find places, services and events, report a problem in under a minute, and follow it until it is fixed."}
+                {demoDate && <span className="block text-sm">Demo calendar: <strong>{demoDate}</strong> (fixed so the demo repeats). Weather is live, now.</span>}
+              </p>
+            </div>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {!PANE && <StartDemoLink className="w-full sm:w-auto" />}
+              {role === "staff" || role === "admin"
+                ? <Button size="lg" variant="secondary" onClick={() => nav("/admin")}>Open staff console</Button>
+                : <Button size="lg" onClick={() => nav("/report")}><TriangleAlert className="h-5 w-5" aria-hidden /> {t("Report an issue")}</Button>}
             </div>
           </div>
-
-          <div className="relative">
+          <div className="mt-5"><HomeKpis role={role} /></div>
+        </div>
+        <div className="relative mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1480px] gap-6 px-4 pb-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:px-8">
+          <div className="relative min-w-0">
             {/* Desktop/tablet: interactive miniature. Phones: static photo + list (no WebGL). */}
-            <div className="relative hidden h-[min(640px,70vh)] min-h-[460px] overflow-hidden rounded-[2rem] border border-line shadow-[var(--shadow-lift)] md:block">
+            <div className="relative hidden h-[min(560px,64vh)] min-h-[420px] overflow-hidden rounded-[2rem] border border-line shadow-[var(--shadow-lift)] md:block">
               <TownMap key={`${mode3d}-${introKey}`} variant="hero" threeD={mode3d} intro={mode3d && !reduceMotion} places={landmarks} showLabels
                 selectedId={selected} onSelect={setSelected} className="h-full w-full" ariaLabel="Interactive miniature map of St. Jacobs. Landmarks are buttons; the same places are listed below." />
               <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-cream/70 to-transparent" aria-hidden />
@@ -140,7 +156,7 @@ export default function Home() {
               {sel && <LandmarkCard place={sel} onClose={() => setSelected(null)} />}
             </div>
             <figure className="overflow-hidden rounded-[1.5rem] border border-line md:hidden">
-              <img src="/photos/st-jacobs-aerial-sm.webp" alt="Aerial photo of St. Jacobs in autumn" className="h-56 w-full object-cover" />
+              <img src="/photos/st-jacobs-aerial-sm.webp" alt="Aerial photo of St. Jacobs in autumn" className="h-48 w-full object-cover" />
               <figcaption className="bg-paper px-3 py-1.5 text-xs text-ink-muted">Aerial view of St. Jacobs · Saskia2586, CC BY-SA 3.0 (Wikimedia Commons)</figcaption>
             </figure>
             <ul className="mt-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Landmarks">
@@ -155,6 +171,14 @@ export default function Home() {
               ))}
             </ul>
           </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <HeroSearch />
+            <div className="min-h-0 flex-1"><NeedsAttention role={role} /></div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => nav("/explore")}><Compass className="h-5 w-5" aria-hidden /> {t("Explore town")}</Button>
+              <Button variant="secondary" onClick={() => nav("/services")}><Search className="h-5 w-5" aria-hidden /> {t("Find a service")}</Button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -162,17 +186,18 @@ export default function Home() {
         <div className="mx-auto max-w-[1480px] px-4 py-6 lg:px-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="today-title" className="text-2xl font-semibold text-forest">{t("Today in Town")}</h2>
-            {dc && <p className="text-sm text-ink-muted">Demo calendar date: <strong>{new Date(dc.today + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</strong> - fixed so the demo is repeatable.</p>}
+            {demoDate && <p className="text-sm text-ink-muted">Events use the demo calendar date: <strong>{demoDate}</strong>. Weather is real and current.</p>}
           </div>
           {/* A wrapping grid, not a hidden-scrollbar strip: async inserts used to make scroll-snap jump to the last card. */}
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <WeatherNow />
             {(ann.data?.items ?? []).map((a) => (
               <li key={a.id} className="rounded-2xl border border-line bg-cream p-4">
                 <div className="flex items-center gap-2">
                   <Megaphone className="h-4 w-4 text-gold-700" aria-hidden />
                   {a.is_sample ? <Badge tone="sample">Sample notice</Badge> : <Badge tone="verified">Township notice</Badge>}
                 </div>
-                <p className="mt-2 font-bold">{a.title}</p>
+                <Link to={`/notices/${a.id}`} className="mt-2 block font-bold hover:underline">{a.title}</Link>
                 <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{a.body}</p>
                 {a.source?.url && <a className="mt-1 inline-block text-sm font-semibold text-forest underline" href={a.source.url} target="_blank" rel="noopener noreferrer">Official notice</a>}
               </li>

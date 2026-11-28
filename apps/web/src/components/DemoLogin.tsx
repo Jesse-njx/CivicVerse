@@ -14,7 +14,7 @@ export default function DemoLogin({ redirect, only, title = "Try the demo with a
   return (
     <div>
       <p className="font-display text-2xl text-forest">{title}</p>
-      <p className="mt-1 text-sm text-ink-muted">Sample identities for judging - no passwords, no real people. Open a second browser window (or a private window) as Staff to watch requests arrive live.</p>
+      <p className="mt-1 text-sm text-ink-muted">Sample identities for judging - no passwords, no real people. To see a report arrive live, use <strong>Start live demo</strong>: resident and staff side by side, each with its own session, in this one window.</p>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {list.map((p) => {
           const active = data?.user?.persona === p.id;

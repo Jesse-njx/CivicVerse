@@ -20,7 +20,7 @@ test("resident report reaches staff live and the resolution syncs back", async (
   const staff = await staffCtx.newPage();
 
   await signIn(staff, "staff");
-  await staff.goto("/admin");
+  await staff.goto("/admin?tab=queue");
   await expect(staff.getByTestId("admin-queue")).toBeVisible();
 
   await signIn(resident, "resident_a");

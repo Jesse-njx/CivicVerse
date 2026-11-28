@@ -14,13 +14,13 @@ Track 4, "Smalltown Big Portal". Format assumed from the event site: 2 min live 
 
 ## Live pitch — 2:00
 
-Set up two browser windows side by side before you start: resident on the left, staff on the right. The staff window must be a private window or a second browser profile, otherwise the two sign-ins overwrite each other.
+Before you start: run `./scripts/demo.sh`, open http://localhost:5175/live-demo and press **Sign in both sides**. One window shows the resident (left) and staff (right), each with its own server session. The guide strip shows the next click. (The old two-window setup with a private window still works.)
 
 | Time | What you say | What is on screen |
 |---|---|---|
 | 0:00–0:10 | The one sentence above. | Deck: cover |
 | 0:10–0:25 | "In a small town the library hours are on one site, the market is on a poster, and reporting a broken streetlight means a phone call and then silence. Here is St. Jacobs, in one place." | Deck: problem, then switch to product |
-| 0:25–1:25 | Live demo (below) | Product, two windows |
+| 0:25–1:25 | Live demo (below) | Product, Live demo view (one window, two sessions) |
 | 1:25–1:45 | "That was not a success message drawn by the browser. Residents and staff share the same records. The server enforces the order of steps and who can see what. Real facts show their source, and sample content says it is sample." | Deck: what is real |
 | 1:45–2:00 | "A portal earns trust when it answers back. You report it, and you watch it get fixed. GLM-5.3 from Spur is the opt-in model behind the concierge." | Deck: close |
 
@@ -45,7 +45,7 @@ Nothing here has been recorded. Record only after the audit signs off the demo p
 | 0:12–0:30 | "One map, one search." | [FILM] Explore page, clicking a landmark, source line visible |
 | 0:30–0:50 | "Ask a question, get cited answers." | [FILM] Concierge question, cards, map highlight |
 | 0:50–1:15 | "Report a problem in three steps." | [FILM] Report wizard: photo, pin, description, demo notice visible |
-| 1:15–1:40 | "Staff get it immediately. The resident sees every step." | [FILM] Two windows side by side, status changing on both |
+| 1:15–1:40 | "Staff get it immediately. The resident sees every step." | [FILM] Live demo view: both sides, guide strip, status changing on both |
 | 1:40–1:55 | "You report it. You watch it get fixed." | [FILM] My Requests timeline, then logo and repo URL |
 
 Also capture one still of the two windows side by side for the deck's demo slide.
@@ -78,7 +78,7 @@ Reproduced by the auditing session: 45 backend tests (including resident-to-resi
 
 ## Confirm before recording
 
-- [ ] The two-window loop works after a reset, three times in a row
+- [ ] The Live demo loop works after a reset, three times in a row (automated: e2e/live-demo.spec.ts)
 - [x] Resident B cannot open resident A's report (covered by test_idor_between_residents)
 - [ ] The concierge answer cites real record IDs and highlights the map
 - [x] Sample events are visibly labelled as samples

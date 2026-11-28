@@ -18,8 +18,31 @@ export class ApiError extends Error {
   }
 }
 
-function csrfToken(): string | null {
-  const m = document.cookie.match(/(?:^|;\s*)cv_csrf=([^;]+)/);
+/**
+ * Live demo pane. The split-screen Live demo view loads the app twice in same-origin iframes named
+ * "cv-pane-left" / "cv-pane-right". Each pane sends X-CV-Pane on every request, and the server keeps a
+ * separate session cookie pair per pane (cv_session__left, cv_csrf__left, ...), validated like any session.
+ * Outside the Live demo view PANE is null and nothing changes.
+ */
+export const PANE: "left" | "right" | null = (() => {
+  if (typeof window === "undefined") return null;
+  const m = /^cv-pane-(left|right)$/.exec(window.name || "");
+  return m ? (m[1] as "left" | "right") : null;
+})();
+
+/** For URLs the browser fetches without our headers (img src, EventSource, new tabs). */
+export function paneUrl(url: string): string {
+  if (!PANE) return url;
+  return url + (url.includes("?") ? "&" : "?") + `pane=${PANE}`;
+}
+
+export function paneHeaders(pane: string | null = PANE): Record<string, string> {
+  return pane ? { "X-CV-Pane": pane } : {};
+}
+
+export function csrfToken(pane: string | null = PANE): string | null {
+  const name = pane ? `cv_csrf__${pane}` : "cv_csrf";
+  const m = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
   return m ? decodeURIComponent(m[1]) : null;
 }
 
@@ -33,9 +56,10 @@ export async function api<T>(path: string, opts: RequestInit & { json?: unknown;
   }
   if (method !== "GET" && method !== "HEAD") {
     const t = csrfToken();
-    if (t) headers.set("X-CSRF-Token", t);
+    if (t && !headers.has("X-CSRF-Token")) headers.set("X-CSRF-Token", t);
   }
   if (opts.idempotencyKey) headers.set("Idempotency-Key", opts.idempotencyKey);
+  if (PANE && !headers.has("X-CV-Pane")) headers.set("X-CV-Pane", PANE);
   const res = await fetch(path, { ...opts, method, headers, body, credentials: "same-origin" });
   if (res.status === 204) return undefined as T;
   const ct = res.headers.get("content-type") ?? "";
@@ -55,6 +79,7 @@ export function uploadWithProgress<T>(path: string, form: FormData, onProgress: 
     xhr.withCredentials = true;
     const t = csrfToken();
     if (t) xhr.setRequestHeader("X-CSRF-Token", t);
+    if (PANE) xhr.setRequestHeader("X-CV-Pane", PANE);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
       let data: Record<string, unknown> = {};

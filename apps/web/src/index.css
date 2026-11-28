@@ -45,6 +45,7 @@
   color-scheme: light;
 }
 html { font-size: calc(17px * var(--text-scale)); }
+html.in-pane { font-size: calc(14px * var(--text-scale)); }
 body {
   margin: 0;
   background: var(--color-cream);

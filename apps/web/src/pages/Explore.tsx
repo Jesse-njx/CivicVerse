@@ -136,7 +136,7 @@ export default function Explore() {
           </div>
           {view === "map" && (
             <>
-              <Button size="sm" variant="secondary" aria-pressed={threeD} onClick={() => setThreeD((v) => !v)}>{threeD ? "3D (illustrative)" : "2D"}</Button>
+              <Button size="sm" variant="secondary" aria-pressed={threeD} onClick={() => setThreeD((v) => !v)}>{threeD ? "3D town view: on" : "3D town view: off"}</Button>
               <Button size="sm" variant="secondary" onClick={() => setBasemap((b) => (b === "local" ? "osm" : "local"))}>
                 <Layers className="h-4 w-4" aria-hidden />{basemap === "local" ? "Offline town map" : "OpenFreeMap streets"}
               </Button>

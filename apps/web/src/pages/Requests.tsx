@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowLeft, Check, MapPin, Plus, UserRound } from "lucide-react";
-import { api, ApiError, errorMessage, type Issue, type TimelineItem } from "../lib/api";
+import { api, ApiError, errorMessage, paneUrl, type Issue, type TimelineItem } from "../lib/api";
 import { fmtDateTime, ISSUE_CATEGORIES, relTime, STATUS_LABEL } from "../lib/format";
 import { roleOf, useSession } from "../lib/session";
 import { useLive, usePollInterval } from "../lib/live";
@@ -176,7 +176,7 @@ function Detail() {
         <aside className="space-y-4">
           {i.attachments.map((a) => (
             <figure key={a.id} className="overflow-hidden rounded-2xl border border-line bg-paper">
-              <img src={a.url} alt="Photo attached to this request" className="w-full object-cover" />
+              <img src={paneUrl(a.url)} alt="Photo attached to this request" className="w-full object-cover" />
               <figcaption className="px-3 py-1.5 text-xs text-ink-muted">Metadata removed · private (you and staff only)</figcaption>
             </figure>
           ))}

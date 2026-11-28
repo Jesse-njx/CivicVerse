@@ -7,7 +7,8 @@ import { useMutation } from "@tanstack/react-query";
 import type { Map as MLMap } from "maplibre-gl";
 import clsx from "clsx";
 import { Camera, Check, Crosshair, ImageOff, LocateFixed, ShieldCheck, Sparkles, Upload } from "lucide-react";
-import { api, ApiError, errorMessage, TOWN, uploadWithProgress } from "../lib/api";
+import { api, ApiError, errorMessage, paneUrl, TOWN, uploadWithProgress } from "../lib/api";
+import { demoSignal } from "../lib/demo";
 import { ISSUE_CATEGORIES, newKey } from "../lib/format";
 import { roleOf, useSession } from "../lib/session";
 import { usePlaces } from "../lib/queries";
@@ -43,14 +44,14 @@ type FormValues = z.infer<typeof schema>;
 function Steps({ step }: { step: number }) {
   const labels = ["Photo", "Location", "Details & confirm"];
   return (
-    <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Progress">
+    <ol className="mb-5 grid grid-cols-3 gap-1.5 sm:mb-8 sm:gap-2" aria-label="Progress">
       {labels.map((l, i) => (
         <li key={l} aria-current={step === i ? "step" : undefined}
-          className={clsx("flex items-center gap-2 rounded-2xl border px-3 py-3 font-semibold", step === i ? "border-forest bg-forest text-white" : i < step ? "border-forest/30 bg-forest-50 text-forest" : "border-line bg-paper text-ink-muted")}>
+          className={clsx("flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 text-center text-sm font-semibold sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-left sm:text-base", step === i ? "border-forest bg-forest text-white" : i < step ? "border-forest/30 bg-forest-50 text-forest" : "border-line bg-paper text-ink-muted")}>
           <span className={clsx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm", step === i ? "bg-white text-forest" : i < step ? "bg-forest text-white" : "bg-sand")}>
             {i < step ? <Check className="h-4 w-4" aria-hidden /> : i + 1}
           </span>
-          <span className="truncate">{l}</span>
+          <span className="max-w-full truncate">{l}</span>
         </li>
       ))}
     </ol>
@@ -63,7 +64,12 @@ export default function Report() {
   const [sp] = useSearchParams();
   const draft = useUI((s) => s.reportDraft);
   const setDraft = useUI((s) => s.setReportDraft);
-  const [step, setStep] = useState(0);
+  const [step, setStepRaw] = useState(0);
+  const setStep = (n: number) => {
+    setStepRaw(n);
+    demoSignal({ type: "report_step", step: n });
+    window.scrollTo(0, 0);
+  };
   const [att, setAtt] = useState<Attachment | null>(null);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -109,6 +115,7 @@ export default function Report() {
     try {
       const res = await uploadWithProgress<Attachment>(`/api/v1/issues/attachments?town_id=${TOWN}`, fd, setProgress);
       setAtt(res);
+      demoSignal({ type: "upload" });
     } catch (e) {
       setUploadErr(errorMessage(e));
       setLocalPreview(null);
@@ -167,7 +174,10 @@ export default function Report() {
       },
       idempotencyKey: idemKey.current,
     }),
-    onSuccess: () => setDraft(null),
+    onSuccess: (r) => {
+      setDraft(null);
+      demoSignal({ type: "issue_created", id: r.id, ref: r.public_ref });
+    },
   });
 
   if (session.isLoading) return <div className="mx-auto max-w-3xl px-4 py-10"><Spinner /></div>;
@@ -194,7 +204,7 @@ export default function Report() {
         <div className="mt-3 flex justify-center"><StatusBadge status={r.status} /></div>
         <p className="mt-4 text-ink-muted">It is now in the demo staff queue. This page and My Requests update live as staff work on it.</p>
         <Notice tone="demo">Demo portal - not sent to municipal authorities. To report this for real, use the Township's Report It page.</Notice>
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
           <Link to={`/requests/${r.id}`} className="rounded-full bg-forest px-6 py-3 font-semibold text-white">Track this request</Link>
           <button type="button" className="rounded-full border border-line px-6 py-3 font-semibold" onClick={() => window.location.assign("/report")}>Report another</button>
         </div>
@@ -203,29 +213,35 @@ export default function Report() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="text-4xl font-semibold text-forest">Report a non-emergency issue</h1>
-      <p className="mt-2 text-lg text-ink-muted">Three short steps. For anything dangerous or urgent, call 9-1-1.</p>
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
+      <h1 className="text-3xl font-semibold text-forest sm:text-4xl">Report a non-emergency issue</h1>
+      <p className="mt-2 text-ink-muted sm:text-lg">Three short steps. For anything dangerous or urgent, call 9-1-1.</p>
       {draft?.source === "assistant" && <div className="mt-4"><Notice>The assistant prefilled a draft. Review everything - nothing is sent until you press Submit.</Notice></div>}
-      <div className="mt-6"><Steps step={step} /></div>
+      <div className="mt-4 sm:mt-6"><Steps step={step} /></div>
 
       {step === 0 && (
-        <section aria-labelledby="s1" className="rounded-[2rem] border border-line bg-paper p-6">
-          <h2 id="s1" className="text-2xl font-semibold">1. Add a photo (optional)</h2>
+        <section aria-labelledby="s1" className="rounded-[1.5rem] border border-line bg-paper p-4 sm:rounded-[2rem] sm:p-6">
+          <h2 id="s1" className="text-xl font-semibold sm:text-2xl">1. Add a photo (optional)</h2>
           <p className="mt-1 text-ink-muted">JPEG, PNG or WebP up to 8 MB. Location and camera data (EXIF) are removed by the server. Only you and authorised staff can see it.</p>
           <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
             <div className="flex flex-col gap-3">
+              {/* capture="environment": on a phone this opens the rear camera directly; desktops show a file picker. */}
+              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" id="photo-camera"
+                data-testid="photo-camera"
+                onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], e.target.files[0].name)} />
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="photo-input"
                 onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], e.target.files[0].name)} />
-              <label htmlFor="photo-input" className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-cream p-8 text-center hover:border-forest focus-within:border-forest">
-                <Camera className="h-8 w-8 text-forest" aria-hidden />
-                <span className="font-bold">Choose or take a photo</span>
+              <label htmlFor="photo-camera" className="flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl bg-forest px-4 py-4 text-lg font-bold text-white hover:bg-forest-600 focus-within:ring-4 focus-within:ring-lake/40">
+                <Camera className="h-6 w-6" aria-hidden /> Take a photo
+              </label>
+              <label htmlFor="photo-input" className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-line bg-cream p-4 text-center hover:border-forest focus-within:border-forest sm:p-6">
+                <span className="flex items-center gap-2 font-bold"><Upload className="h-5 w-5 text-forest" aria-hidden /> Choose from your photos</span>
                 <span className="text-sm text-ink-muted">Avoid faces and licence plates</span>
               </label>
               <Button variant="secondary" onClick={useSample} data-testid="use-sample-photo"><Upload className="h-4 w-4" aria-hidden /> Use the sample street-light photo</Button>
               <p className="text-xs text-ink-muted">Sample photo: damaged street light in Rotterdam (not St. Jacobs) by Donald Trung, CC BY-SA 4.0, Wikimedia Commons.</p>
             </div>
-            <div className="grid min-h-56 place-items-center overflow-hidden rounded-2xl bg-sand">
+            <div className="grid min-h-40 place-items-center overflow-hidden rounded-2xl bg-sand sm:min-h-56">
               {progress !== null && (
                 <div className="w-3/4" role="status">
                   <p className="mb-2 text-sm font-semibold">Uploading and removing metadata… {progress}%</p>
@@ -234,7 +250,7 @@ export default function Report() {
               )}
               {progress === null && att && (
                 <figure className="w-full">
-                  <img src={att.url} alt="Your uploaded photo (metadata removed)" className="max-h-72 w-full object-contain" />
+                  <img src={paneUrl(att.url)} alt="Your uploaded photo (metadata removed)" className="max-h-72 w-full object-contain" />
                   <figcaption className="flex items-center gap-1 bg-forest-50 px-3 py-1.5 text-sm text-forest"><ShieldCheck className="h-4 w-4" aria-hidden /> Re-encoded by the server: EXIF/GPS removed · {att.width}×{att.height}</figcaption>
                 </figure>
               )}
@@ -244,26 +260,23 @@ export default function Report() {
           </div>
           {uploadErr && <p role="alert" className="mt-3 font-semibold text-alert">{uploadErr}</p>}
           <p className="mt-4 text-sm text-ink-muted">The photo is not analysed automatically: the AI model available to this demo reads text only. You pick the category, with an optional suggestion from your description in step 3.</p>
-          <div className="mt-6 flex justify-between">
-            <span />
-            <div className="flex gap-2">
-              {!att && <Button variant="ghost" onClick={() => setStep(1)}>Skip photo</Button>}
-              <Button onClick={() => setStep(1)} disabled={progress !== null}>Next: location</Button>
-            </div>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            {!att && <Button variant="ghost" onClick={() => setStep(1)}>Skip photo</Button>}
+            <Button onClick={() => setStep(1)} disabled={progress !== null} className="w-full sm:w-auto">Next: location</Button>
           </div>
         </section>
       )}
 
       {step === 1 && (
-        <section aria-labelledby="s2" className="rounded-[2rem] border border-line bg-paper p-6">
-          <h2 id="s2" className="text-2xl font-semibold">2. Where is it?</h2>
+        <section aria-labelledby="s2" className="rounded-[1.5rem] border border-line bg-paper p-4 sm:rounded-[2rem] sm:p-6">
+          <h2 id="s2" className="text-xl font-semibold sm:text-2xl">2. Where is it?</h2>
           <p className="mt-1 text-ink-muted">Tap the map to drop a pin, drag it to adjust, or move the map with the keyboard and use “Pin at map centre”. Use a public spot (street, park) - not a private address.</p>
-          <div className="relative mt-4 h-[420px] overflow-hidden rounded-2xl border border-line">
+          <div className="relative mt-4 h-[320px] overflow-hidden rounded-2xl border border-line sm:h-[420px]">
             <TownMap variant="picker" pin={pin} onPin={(p) => { setPin(p); setPinSource("pin"); }} onReady={(m) => (mapRef.current = m)}
               className="h-full w-full" ariaLabel="Location picker map. Pan with arrow keys after focusing the map, then use Pin at map centre." />
             <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-forest/50" aria-hidden><Crosshair className="h-8 w-8" /></div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 sm:flex sm:flex-wrap">
             <Button variant="secondary" onClick={() => { const c = mapRef.current?.getCenter(); setPin(c ? { lat: c.lat, lon: c.lng } : { lat: 43.5392, lon: -80.5536 }); setPinSource("pin"); }}>
               <Crosshair className="h-4 w-4" aria-hidden /> Pin at map centre
             </Button>
@@ -273,16 +286,16 @@ export default function Report() {
           <p className="mt-3" aria-live="polite">
             {pin ? <>Pinned at <span className="font-mono">{pin.lat.toFixed(5)}, {pin.lon.toFixed(5)}</span>{nearest && nearest.d < 400 ? <> · near <strong>{nearest.name}</strong></> : null} <Badge tone="neutral">{pinSource === "gps" ? "from GPS" : "map pin"}</Badge></> : <span className="font-semibold text-gold-700">No pin yet.</span>}
           </p>
-          <div className="mt-6 flex justify-between">
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
             <Button variant="ghost" onClick={() => setStep(0)}>Back</Button>
-            <Button onClick={() => setStep(2)} disabled={!pin} data-testid="to-details">Next: details</Button>
+            <Button onClick={() => setStep(2)} disabled={!pin} data-testid="to-details" className="w-full sm:w-auto">Next: details</Button>
           </div>
         </section>
       )}
 
       {step === 2 && (
-        <form aria-labelledby="s3" className="rounded-[2rem] border border-line bg-paper p-6" onSubmit={form.handleSubmit((v) => submit.mutate(v))} noValidate>
-          <h2 id="s3" className="text-2xl font-semibold">3. Describe it and confirm</h2>
+        <form aria-labelledby="s3" className="rounded-[1.5rem] border border-line bg-paper p-4 sm:rounded-[2rem] sm:p-6" onSubmit={form.handleSubmit((v) => submit.mutate(v))} noValidate>
+          <h2 id="s3" className="text-xl font-semibold sm:text-2xl">3. Describe it and confirm</h2>
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
             <div className="space-y-5">
               <div>
@@ -350,7 +363,7 @@ export default function Report() {
             </div>
             <aside className="space-y-3 rounded-2xl border border-line bg-cream p-4 text-sm" aria-label="Review">
               <p className="font-bold">Review</p>
-              {att ? <img src={att.url} alt="Attached photo" className="h-32 w-full rounded-xl object-cover" /> : <p className="text-ink-muted">No photo</p>}
+              {att ? <img src={paneUrl(att.url)} alt="Attached photo" className="h-32 w-full rounded-xl object-cover" /> : <p className="text-ink-muted">No photo</p>}
               <p>Location: {pin ? <span className="font-mono">{pin.lat.toFixed(5)}, {pin.lon.toFixed(5)}</span> : "-"}{nearest && nearest.d < 400 ? ` (near ${nearest.name})` : ""}</p>
               <p>Visible to: you and authorised demo staff.</p>
               <Button type="button" size="sm" variant="ghost" onClick={() => setStep(1)}>Change location</Button>
@@ -361,9 +374,9 @@ export default function Report() {
               {errorMessage(submit.error)} {submit.error instanceof ApiError && submit.error.status >= 500 ? "Please try again." : ""}
             </p>
           )}
-          <div className="mt-6 flex justify-between">
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
             <Button type="button" variant="ghost" onClick={() => setStep(1)}>Back</Button>
-            <Button type="submit" size="lg" disabled={submit.isPending} data-testid="submit-issue">{submit.isPending ? "Submitting…" : "Submit request"}</Button>
+            <Button type="submit" size="lg" disabled={submit.isPending} data-testid="submit-issue" className="w-full sm:w-auto">{submit.isPending ? "Submitting…" : "Submit request"}</Button>
           </div>
         </form>
       )}

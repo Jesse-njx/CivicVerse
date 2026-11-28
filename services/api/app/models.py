@@ -52,6 +52,9 @@ class AuthSession(Base):
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
     expires_at: Mapped[dt.datetime] = mapped_column()
     revoked_at: Mapped[dt.datetime | None] = mapped_column()
+    # "main" for the normal cv_session cookie; "pane:<name>" for a demo pane session (Live demo view),
+    # which is only accepted from that pane's own cookie and only for demo users while DEMO_MODE is on.
+    scope: Mapped[str] = mapped_column(String(32), default="main", server_default="main")
 
 
 class Source(Base):

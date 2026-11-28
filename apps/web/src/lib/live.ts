@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import { STATUS_LABEL } from "./format";
+import { paneUrl } from "./api";
+import { demoSignal } from "./demo";
 
 export interface LiveEvent {
   type: string;
@@ -60,6 +62,7 @@ export function useLiveBridge(userId: string | null) {
       }
       if (ev.type === "hello") return;
       push(ev);
+      if (!(ev as { replayed?: boolean }).replayed) demoSignal({ type: "live_event", kind: ev.kind, issue_id: ev.issue_id, ref: ev.public_ref, status: ev.status });
       qc.invalidateQueries({ queryKey: ["me"] });
       if (ev.issue_id) qc.invalidateQueries({ queryKey: ["issue", ev.issue_id] });
       qc.invalidateQueries({ queryKey: ["admin"] });
@@ -73,10 +76,11 @@ export function useLiveBridge(userId: string | null) {
     const connect = () => {
       if (closed) return;
       setMode("connecting");
-      es = new EventSource("/api/v1/me/events");
+      es = new EventSource(paneUrl("/api/v1/me/events"));
       es.onopen = () => {
         failures = 0;
         setMode("sse");
+        demoSignal({ type: "live", mode: "sse" });
       };
       es.addEventListener("notification", onEvent);
       es.addEventListener("town", onEvent);
@@ -86,6 +90,7 @@ export function useLiveBridge(userId: string | null) {
         if (failures >= 3) {
           es?.close();
           setMode("polling");
+          demoSignal({ type: "live", mode: "polling" });
           retryTimer = window.setTimeout(() => {
             failures = 0;
             connect();

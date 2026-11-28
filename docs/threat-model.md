@@ -43,3 +43,15 @@ code does about each, and what is still open. Test names refer to `services/api/
 - The development CSP allows inline scripts (Vite's React-refresh preamble). Use `vite preview` or a production server for the strict policy.
 - The CSP is set by the Vite server; a production deployment behind another server must send the same headers.
 - Postgres, TLS, backups and log shipping are not set up or verified.
+
+## v2: Live demo pane sessions
+
+- `/live-demo` frames the app twice (same origin only). The web CSP changed from `frame-ancestors 'none'` to
+  `'self'` (plus `frame-src 'self'`), and `X-Frame-Options` from `DENY` to `SAMEORIGIN`. Other sites still cannot frame it.
+- Each pane has its own HttpOnly `cv_session__<pane>` cookie and a `cv_csrf__<pane>` double-submit cookie. The pane is
+  named by the `X-CV-Pane` header; safe GETs may also use `?pane=` (EventSource and `<img>` cannot set headers).
+  Unsafe requests ignore `?pane=`, so a cross-site form cannot pick a pane, and CSRF + Origin checks still apply.
+- Only `left` and `right` exist (anything else is a 400). A pane session is stored with scope `pane:<name>` and is only
+  accepted from that pane's cookie; main tokens are not accepted in pane cookies and vice versa. Pane sessions require
+  a demo user and `DEMO_MODE=true`; with demo mode off, pane requests get 403.
+- Authorisation is unchanged: pane sessions go through the same `get_ctx` and role checks (tests cover IDOR between panes).

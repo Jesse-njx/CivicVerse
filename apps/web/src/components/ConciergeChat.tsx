@@ -207,6 +207,7 @@ export default function ConciergeChat({ compact = false }: { compact?: boolean }
         {msgs.length === 0 && (
           <div className="space-y-3">
             <p className="text-ink-muted">Ask about places, services or events in St. Jacobs. Answers come only from published records and always show their sources.</p>
+            <CanCannot />
             <div className="flex flex-wrap gap-2">
               {EXAMPLES.map((e) => (
                 <button key={e} type="button" onClick={() => send(e)} className="rounded-full border border-line bg-paper px-3.5 py-2 text-left text-sm font-semibold hover:border-forest hover:bg-forest-50">
@@ -309,11 +310,14 @@ function Answer({ reply, onAction, onSpeak }: { reply: ConciergeReply; onAction:
   }
   return (
     <div className="rounded-2xl rounded-bl-md border border-line bg-paper p-4 shadow-[var(--shadow-soft)]" data-testid="concierge-answer">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <p data-testid="answered-by"
+        className={clsx("-mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-x-2 rounded-t-2xl px-4 py-2 text-sm font-bold",
+          reply.mode === "live" ? "bg-lake text-white" : "bg-forest text-white")}>
+        <span className="text-[11px] uppercase tracking-[0.14em] opacity-80">Answered by</span>
         {reply.mode === "live"
-          ? <Badge tone="lake">{reply.answered_by?.kind === "fallback" ? "Fallback model" : "AI model"} · {reply.answered_by?.model ?? "model"} · grounded</Badge>
-          : <Badge tone="verified">Rule-based · from published records</Badge>}
-      </div>
+          ? <span>{reply.answered_by?.kind === "fallback" ? "Fallback AI model" : "AI model"} · {reply.answered_by?.model ?? "model"} (as reported by the provider)</span>
+          : <span>Rules engine · no AI · from published records</span>}
+      </p>
       <p className="whitespace-pre-line">{reply.answer}</p>
       {reply.notice && <p className="mt-2 text-xs text-ink-muted">{reply.notice}</p>}
       {reply.ai_note && <p className="mt-1 text-xs text-ink-muted">{reply.ai_note}</p>}
@@ -392,6 +396,30 @@ function ModelAnswer({ model, onAction, onSpeak }: { model: ModelTry; onAction: 
     <div data-testid="model-answer">
       <p className="mb-1 text-xs font-semibold text-lake-700">AI model answer{took !== null ? ` · ${took}s` : ""}</p>
       <Answer reply={model.reply!} onAction={onAction} onSpeak={onSpeak} />
+    </div>
+  );
+}
+
+/** What the assistant can and cannot do, stated on screen. */
+export function CanCannot() {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 text-sm sm:grid-cols-2" data-testid="can-cannot">
+      <div className="rounded-xl bg-forest-50 p-3 text-forest">
+        <p className="font-bold">It can</p>
+        <ul className="mt-1 list-disc pl-5">
+          <li>search published records and cite them</li>
+          <li>highlight places on the map</li>
+          <li>prefill a report draft for you to check</li>
+        </ul>
+      </div>
+      <div className="rounded-xl bg-alert-50 p-3 text-alert">
+        <p className="font-bold">It cannot</p>
+        <ul className="mt-1 list-disc pl-5">
+          <li>submit a report (only you can)</li>
+          <li>publish or change anything</li>
+          <li>assess emergencies: call 9-1-1</li>
+        </ul>
+      </div>
     </div>
   );
 }

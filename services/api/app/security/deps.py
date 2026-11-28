@@ -14,7 +14,8 @@ from ..models import AuthSession, Town, TownMembership, User
 from . import sessions
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
-CSRF_COOKIE = "cv_csrf"
+CSRF_COOKIE = sessions.CSRF_COOKIE_NAME
+PANE_HEADER = "x-cv-pane"
 
 
 @dataclass
@@ -46,20 +47,40 @@ def check_origin(request: Request) -> None:
         raise ApiError(403, "bad_origin", "Cross-site request rejected.")
 
 
+def get_pane(request: Request) -> str | None:
+    """Which demo pane this request belongs to, if any.
+
+    Unsafe requests may name a pane only in the X-CV-Pane header (custom headers cannot be sent
+    cross-site without CORS). Safe GET requests may also use ?pane=, because EventSource and <img>
+    cannot set headers. An unknown pane name is rejected rather than silently ignored.
+    """
+    pane = request.headers.get(PANE_HEADER)
+    if pane is None and request.method not in UNSAFE:
+        pane = request.query_params.get("pane")
+    if pane is None or pane == "":
+        return None
+    if pane not in sessions.PANES:
+        raise ApiError(400, "bad_pane", "Unknown demo pane.")
+    if not get_settings().demo_mode:
+        raise ApiError(403, "demo_disabled", "Demo panes are disabled.")
+    return pane
+
+
 def get_ctx(request: Request, db: Session = Depends(get_db)) -> Ctx:
-    token = request.cookies.get(sessions.COOKIE_NAME)
-    sess = sessions.lookup(db, token)
+    pane = get_pane(request)
+    cookie_name, csrf_cookie = sessions.cookie_names(pane)
+    sess = sessions.lookup(db, request.cookies.get(cookie_name), scope=sessions.scope_for(pane))
     if sess is None:
         return Ctx(None, None, {})
     user = db.get(User, sess.user_id)
-    if user is None:
+    if user is None or (pane and not user.is_demo):
         return Ctx(None, None, {})
     rows = db.execute(select(TownMembership.town_id, TownMembership.role).where(TownMembership.user_id == user.id)).all()
     ctx = Ctx(user, sess, {t: r for t, r in rows})
     db.commit()  # end the read transaction so long-lived requests (SSE) don't pin a connection
     if request.method in UNSAFE:
         header = request.headers.get("x-csrf-token")
-        cookie = request.cookies.get(CSRF_COOKIE)
+        cookie = request.cookies.get(csrf_cookie)
         if not header or header != cookie or not sessions.check_csrf(sess, header):
             raise ApiError(403, "csrf_failed", "Missing or invalid CSRF token.")
     return ctx

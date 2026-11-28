@@ -42,6 +42,10 @@ fi
 mkdir -p "$ROOT/var"
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py seed
+if [[ "${RESET_DEMO:-0}" == "1" ]]; then
+  echo "Resetting the demo workspace to its seeded state (demo tickets only)."
+  .venv/bin/python manage.py reset
+fi
 
 cd "$WEB"
 if [[ ! -d node_modules ]] || [[ package.json -nt node_modules/.modules.yaml ]]; then
@@ -67,6 +71,7 @@ WEB_PID=$!
 echo
 echo "  CivicVerse is starting:"
 echo "    Web  http://localhost:$WEB_PORT  (or http://127.0.0.1:$WEB_PORT)"
+echo "    Live demo (resident + staff side by side)  http://localhost:$WEB_PORT/live-demo"
 echo "    API  http://127.0.0.1:$API_PORT/healthz   (docs: http://127.0.0.1:$API_PORT/docs)"
 echo "  Press Ctrl-C to stop both."
 echo

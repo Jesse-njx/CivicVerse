@@ -6,7 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,7 @@ from ..config import get_settings
 from ..db import get_db, utcnow
 from ..errors import ApiError
 from ..models import Announcement, Business, Event, Issue, Place, Service, Source, Town
+from ..providers import weather as weather_provider
 from ..security.deps import get_town
 from ..services import search as search_svc
 from ..services.concierge import demo_weekend
@@ -326,3 +327,41 @@ def public_heatmap(slug: str, request: Request, db: Session = Depends(get_db)):
     cells = [{"lat": (a + 0.5) * cell, "lon": (b + 0.5) * cell, "count": c} for (a, b), c in grid.items() if c >= 3]
     return public_json(request, {"cells": cells, "cell_deg": cell, "k_min": 3, "generated_at": utcnow().isoformat()},
                        max_age=30)
+
+
+@router.get("/towns/{slug}/summary")
+def town_summary(slug: str, request: Request, db: Session = Depends(get_db)):
+    """Public home-screen figures. Ticket numbers are town-wide aggregates only: no locations, no text."""
+    t = get_town(db, slug)
+    n_open = db.scalar(select(func.count()).select_from(Issue).where(Issue.town_id == t.id,
+                                                                    Issue.status.in_(OPEN_STATES))) or 0
+    n_done = db.scalar(select(func.count()).select_from(Issue).where(Issue.town_id == t.id,
+                                                                    Issue.status.in_(["resolved", "closed"]))) or 0
+
+    def events(name: str) -> dict:
+        start, end = _range(t, name)
+        rows = db.execute(select(Event.kind, func.count()).where(Event.town_id == t.id, Event.status == "published",
+                                                                 Event.start_at >= start, Event.start_at <= end)
+                          .group_by(Event.kind)).all()
+        d = dict(rows)
+        return {"total": sum(d.values()), "official": d.get("listed_official", 0), "sample": d.get("sample", 0)}
+
+    srcs = _sources(db, t.id)
+    svc = db.scalars(select(Service).where(Service.town_id == t.id, Service.status == "published")).all()
+    verified = sum(1 for x in svc if srcs.get(x.source_id) and srcs[x.source_id].verification_status == "verified")
+    return public_json(request, {
+        "reports": {"open": n_open, "resolved_or_closed": n_done,
+                    "note": "Town-wide counts from the demo database, including seeded sample tickets."},
+        "events_today": events("today"), "events_weekend": events("weekend"),
+        "services": {"total": len(svc), "verified_source": verified},
+        "demo_today": t.demo_calendar_date, "generated_at": utcnow().isoformat(),
+    }, max_age=15)
+
+
+@router.get("/towns/{slug}/weather")
+def town_weather(slug: str, db: Session = Depends(get_db)):
+    """Current conditions in the town right now (Open-Meteo, cached on the server)."""
+    t = get_town(db, slug)
+    lon, lat = t.center[0], t.center[1]
+    data = weather_provider.current(lat, lon, t.timezone)
+    return JSONResponse(data, headers={"Cache-Control": "public, max-age=60"})

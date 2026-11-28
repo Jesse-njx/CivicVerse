@@ -19,18 +19,20 @@ function csp(dev: boolean) {
     `connect-src 'self' ${TILES}${dev ? " ws: wss:" : ""}`,
     "worker-src 'self' blob:",
     "child-src blob:",
+    "frame-src 'self'",
     "media-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    // Same-origin framing only: the Live demo view shows the app twice side by side in iframes.
+    "frame-ancestors 'self'",
   ].join("; ");
 }
 const securityHeaders = (dev: boolean) => ({
   "Content-Security-Policy": csp(dev),
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "X-Frame-Options": "DENY",
+  "X-Frame-Options": "SAMEORIGIN",
   "Permissions-Policy": "camera=(), geolocation=(self), microphone=(self)",
 });
 

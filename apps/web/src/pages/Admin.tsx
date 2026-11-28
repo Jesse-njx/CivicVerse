@@ -2,25 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Activity, ExternalLink, FileText, Gauge, Layers, ListChecks, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { api, ApiError, errorMessage, TOWN, type Issue } from "../lib/api";
+import { Activity, AlertTriangle, ExternalLink, FileText, LayoutDashboard, Layers, ListChecks, Printer, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { api, ApiError, errorMessage, PANE, paneUrl, TOWN, type Issue } from "../lib/api";
 import { fmtDateTime, ISSUE_CATEGORIES, newKey, relTime, STATUS_LABEL, STATUS_ORDER } from "../lib/format";
 import { roleOf, useSession } from "../lib/session";
 import { useLive, usePollInterval } from "../lib/live";
+import { demoSignal } from "../lib/demo";
 import TownMap, { type HeatCell, type IssuePoint } from "../components/TownMap";
 import DemoLogin from "../components/DemoLogin";
 import { Button, Spinner, StatusBadge } from "../components/ui";
+import { BarList, KpiCard } from "../components/Kpi";
+import { fmtHours, openCount, useAttention, useMetrics, type Metrics } from "../lib/insights";
 
-interface Metrics {
-  status_counts: Record<string, number>;
-  open_by_category: Record<string, number>;
-  workload: { staff: string; open_assigned: number }[];
-  median_hours_to_acknowledge: number | null;
-  acknowledged_sample_size: number;
-  live_streams: number;
-  ai_usage: { requests: number; failures: number; prompt_tokens: number; completion_tokens: number } | null;
-  note: string;
-}
 interface AuditOut {
   issue: { id: string; public_ref: string; status: string; version: number };
   audit: { id: string; ts: string; actor: string | null; action: string; result: string; request_id: string | null; meta: unknown }[];
@@ -59,7 +53,7 @@ export default function Admin() {
 
 function Console({ isAdmin }: { isAdmin: boolean }) {
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get("tab") ?? "queue";
+  const tab = sp.get("tab") ?? "dashboard";
   const selected = sp.get("issue");
   const select = (id: string | null) => { const n = new URLSearchParams(sp); if (id) n.set("issue", id); else n.delete("issue"); setSp(n, { replace: true }); };
   const [statusFilter, setStatusFilter] = useState<string>("open");
@@ -69,7 +63,7 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
     queryFn: ({ signal }) => api<{ items: Issue[] }>(`/api/v1/admin/issues?town_id=${TOWN}`, { signal }),
     refetchInterval: poll,
   });
-  const metrics = useQuery({ queryKey: ["admin", "metrics"], queryFn: ({ signal }) => api<Metrics>(`/api/v1/admin/metrics?town_id=${TOWN}`, { signal }), refetchInterval: poll });
+  const metrics = useMetrics();
   const heat = useQuery({ queryKey: ["admin", "heat"], queryFn: ({ signal }) => api<{ cells: HeatCell[] }>(`/api/v1/admin/heatmap?town_id=${TOWN}&zoom=15`, { signal }) });
   const [showHeat, setShowHeat] = useState(false);
 
@@ -85,7 +79,7 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
           <h1 className="font-display text-3xl font-semibold text-white">Operations console</h1>
           <span className="rounded-full bg-night-3 px-3 py-1 text-xs font-bold uppercase tracking-wide text-cyan">St. Jacobs demo workspace · sample data</span>
           <div role="tablist" aria-label="Console sections" className="ml-auto inline-flex rounded-full border border-night-line bg-night-2 p-1">
-            {[["queue", "Queue & map", ListChecks], ["content", "Content", FileText], ["audit", "Audit log", Activity]].map(([id, label, Icon]) => {
+            {[["dashboard", "Dashboard", LayoutDashboard], ["queue", "Queue & map", ListChecks], ["content", "Content", FileText], ["audit", "Audit log", Activity]].map(([id, label, Icon]) => {
               const I = Icon as typeof ListChecks;
               return (
                 <button key={id as string} role="tab" aria-selected={tab === id} onClick={() => setSp({ tab: id as string })}
@@ -95,14 +89,18 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
               );
             })}
           </div>
+          <Link to="/admin/report" className="inline-flex items-center gap-1.5 rounded-full border border-night-line bg-night-3 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-night-line" data-testid="council-report-link">
+            <Printer className="h-4 w-4" aria-hidden /> Council report
+          </Link>
           <ResetDemo />
         </div>
 
-        <Kpis m={metrics.data} />
+        {(tab === "dashboard" || (tab === "queue" && !PANE)) && <Kpis m={metrics.data} loading={metrics.isLoading} />}
+        {tab === "dashboard" && <Dashboard m={metrics.data} issues={issues.data?.items ?? []} onOpen={(id) => setSp({ tab: "queue", issue: id })} />}
 
         {tab === "queue" && (
           <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[400px_minmax(0,1fr)_360px]">
-            <section aria-labelledby="q-h" className="rounded-2xl border border-night-line bg-night-2">
+            <section aria-labelledby="q-h" className="order-1 rounded-2xl border border-night-line bg-night-2">
               <div className="flex flex-wrap items-center gap-2 border-b border-night-line p-3">
                 <h2 id="q-h" className="font-semibold">Ticket queue</h2>
                 <label htmlFor="sf" className="sr-only">Filter by status</label>
@@ -114,7 +112,7 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
               </div>
               {issues.isLoading && <div className="p-3"><Spinner /></div>}
               {issues.isError && <p className="p-3 text-alert">{errorMessage(issues.error)}</p>}
-              <ul className="max-h-[560px] divide-y divide-night-line overflow-auto" data-testid="admin-queue">
+              <ul className="max-h-[340px] divide-y divide-night-line overflow-auto xl:max-h-[560px]" data-testid="admin-queue">
                 {list.map((i) => (
                   <li key={i.id}>
                     <button type="button" onClick={() => select(i.id)} aria-current={selected === i.id}
@@ -132,7 +130,7 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
                 {issues.data && list.length === 0 && <li className="p-4 text-white/60">No tickets in this view.</li>}
               </ul>
             </section>
-            <section aria-label="Ticket map" className="relative min-h-[420px] overflow-hidden rounded-2xl border border-night-line">
+            <section aria-label="Ticket map" className="relative order-3 min-h-[420px] overflow-hidden rounded-2xl border border-night-line xl:order-2">
               <TownMap variant="admin" issues={points} heatCells={showHeat ? heat.data?.cells : []} selectedId={selected} onSelect={select}
                 className="h-full min-h-[420px] w-full" ariaLabel="Map of ticket locations. The same tickets are listed in the queue." />
               <div className="absolute left-3 top-3 flex gap-2">
@@ -142,7 +140,8 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
                 </button>
               </div>
             </section>
-            <aside className="space-y-4">
+            {/* Below xl the ticket panel comes straight after the queue, so the next action is in view. */}
+            <aside className="order-2 space-y-4 xl:order-3">
               {selected ? <IssuePanel id={selected} onClose={() => select(null)} /> : <LiveFeed />}
               {selected && <LiveFeed />}
             </aside>
@@ -155,28 +154,85 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-function Kpis({ m }: { m?: Metrics }) {
-  const open = m ? ["submitted", "acknowledged", "assigned", "in_progress"].reduce((a, s) => a + (m.status_counts[s] ?? 0), 0) : null;
-  const tiles = [
-    { label: "Open tickets", value: open ?? "-" },
-    { label: "New (submitted)", value: m?.status_counts.submitted ?? "-" },
-    { label: "In progress", value: m ? (m.status_counts.assigned ?? 0) + (m.status_counts.in_progress ?? 0) : "-" },
-    { label: "Resolved", value: m?.status_counts.resolved ?? "-" },
-    { label: "Median time to acknowledge", value: m?.median_hours_to_acknowledge != null ? `${m.median_hours_to_acknowledge} h` : "-", sub: m ? `n = ${m.acknowledged_sample_size}` : "" },
-    { label: "Live connections", value: m?.live_streams ?? "-" },
-  ];
+function Kpis({ m, loading }: { m?: Metrics; loading: boolean }) {
+  const sc = m?.status_counts;
+  const dur = (d: Metrics["durations"]["acknowledge"] | undefined) =>
+    d?.median_hours != null ? fmtHours(d.median_hours) : "-";
+  const durSub = (d: Metrics["durations"]["acknowledge"] | undefined) =>
+    !d ? "" : d.median_hours != null ? `median of ${d.sample_size} tickets` : `not enough data: ${d.sample_size} of ${d.min_sample} tickets needed`;
   return (
     <div className="mt-5">
       <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Key figures">
-        {tiles.map((t) => (
-          <li key={t.label} className="rounded-2xl border border-night-line bg-night-2 p-4">
-            <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-white/55"><Gauge className="h-3.5 w-3.5" aria-hidden /> {t.label}</p>
-            <p className="mt-1 font-mono text-3xl font-bold text-white" data-testid={`kpi-${t.label}`}>{t.value}</p>
-            {t.sub && <p className="text-xs text-white/45">{t.sub}</p>}
-          </li>
-        ))}
+        <KpiCard dark loading={loading} label="Open tickets" value={openCount(m) ?? "-"} testId="kpi-open"
+          sub={sc ? `${sc.submitted} not yet acknowledged` : undefined}
+          how="Count of tickets in Submitted, Acknowledged, Assigned or In progress." />
+        <KpiCard dark loading={loading} label="Acknowledged" value={sc?.acknowledged ?? "-"} testId="kpi-acknowledged"
+          how="Tickets whose current status is Acknowledged." />
+        <KpiCard dark loading={loading} label="In progress" value={sc ? sc.assigned + sc.in_progress : "-"} testId="kpi-in-progress"
+          sub={sc ? `${sc.assigned} assigned · ${sc.in_progress} started` : undefined}
+          how="Tickets currently Assigned or In progress." />
+        <KpiCard dark loading={loading} label="Resolved" value={sc?.resolved ?? "-"} testId="kpi-resolved"
+          sub={sc ? `${sc.closed} closed` : undefined} how="Tickets whose current status is Resolved; Closed counted separately." />
+        <KpiCard dark loading={loading} label="Median to acknowledge" value={dur(m?.durations.acknowledge)} testId="kpi-median-ack"
+          sub={durSub(m?.durations.acknowledge)}
+          how="From each ticket's Submitted timestamp to its first Acknowledged timestamp in the transition log. Shown from 3 tickets." />
+        <KpiCard dark loading={loading} label="Median to resolve" value={dur(m?.durations.resolve)} testId="kpi-median-resolve"
+          sub={durSub(m?.durations.resolve)}
+          how="From Submitted to the first Resolved timestamp in the transition log. Shown from 3 tickets." />
       </ul>
-      <p className="mt-2 text-xs text-white/45">{m?.note ?? "Figures are computed from the demo database."}</p>
+      <p className="mt-2 text-xs text-white/45">{m?.note ?? "Figures are computed from the demo database."}{m ? ` Live connections now: ${m.live_streams}.` : ""}</p>
+    </div>
+  );
+}
+
+function Dashboard({ m, issues, onOpen }: { m?: Metrics; issues: Issue[]; onOpen: (id: string) => void }) {
+  const att = useAttention();
+  const open = useMemo(() => issues.filter((i) => !["resolved", "closed"].includes(i.status)), [issues]);
+  const points: IssuePoint[] = useMemo(() => open.map((i) => ({ id: i.id, lat: i.location.lat, lon: i.location.lon, status: i.status, label: `${i.public_ref} ${catLabel(i.category)}` })), [open]);
+  const catRows = Object.entries(m?.by_category ?? {}).sort((a, b) => b[1].total - a[1].total)
+    .map(([k, v]) => ({ key: k, label: catLabel(k), value: v.total, accent: v.open }));
+  const statusRows = STATUS_ORDER.map((s) => ({ key: s, label: STATUS_LABEL[s], value: m?.status_counts[s] ?? 0 }));
+  return (
+    <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)]">
+      <section aria-labelledby="na-h" className="rounded-2xl border border-night-line bg-night-2 p-4" data-testid="needs-attention">
+        <h2 id="na-h" className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4 text-gold" aria-hidden /> Needs attention</h2>
+        <p className="mt-0.5 text-xs text-white/50">Fixed rules, no AI: {att.data?.rules.map((r) => r.text).join(" · ") ?? "loading rules"}.</p>
+        {att.isLoading && <Spinner />}
+        {att.isError && <p className="mt-2 text-sm text-alert">{errorMessage(att.error)}</p>}
+        {att.data && att.data.items.length === 0 && <p className="mt-3 text-sm text-white/60">Nothing matches a rule right now.</p>}
+        <ul className="mt-3 divide-y divide-night-line">
+          {att.data?.items.map((a) => (
+            <li key={a.id}>
+              <button type="button" onClick={() => onOpen(a.id)} className="w-full py-2.5 text-left hover:bg-night-3">
+                <span className="flex items-center gap-2">
+                  <span className={clsx("h-2.5 w-2.5 shrink-0 rounded-full", a.severity >= 3 ? "bg-alert" : a.severity === 2 ? "bg-gold" : "bg-white/40")} aria-hidden />
+                  <span className="font-mono font-bold text-cyan">{a.public_ref}</span>
+                  <span className="truncate font-semibold">{catLabel(a.category)}</span>
+                  <StatusBadge status={a.status} className="ml-auto !text-xs" />
+                </span>
+                <span className="mt-0.5 block pl-4.5 text-sm text-white/70">{a.reasons.map((r) => r.label).join(" · ")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="ch-h" className="space-y-5 rounded-2xl border border-night-line bg-night-2 p-4">
+        <div>
+          <h2 id="ch-h" className="font-semibold">Tickets by status</h2>
+          <p className="mb-2 text-xs text-white/50">All tickets in the demo workspace, current status.</p>
+          <BarList dark rows={statusRows} label="Tickets by status" />
+        </div>
+        <div>
+          <h3 className="font-semibold">Tickets by category</h3>
+          <p className="mb-2 text-xs text-white/50">Bright bar and first number: open. Full bar and second number: all tickets.</p>
+          <BarList dark rows={catRows} label="Tickets by category, open of total" />
+        </div>
+      </section>
+      <section aria-label="Map of open tickets" className="relative min-h-[380px] overflow-hidden rounded-2xl border border-night-line">
+        <TownMap variant="admin" issues={points} onSelect={onOpen} className="h-full min-h-[380px] w-full"
+          ariaLabel="Map of open tickets. The same tickets are in the needs-attention list and the queue." />
+        <p className="absolute left-3 top-3 rounded-full bg-night-2/90 px-3 py-1 text-xs font-semibold text-white">Open tickets · {open.length}</p>
+      </section>
     </div>
   );
 }
@@ -247,7 +303,10 @@ function IssuePanel({ id, onClose }: { id: string; onClose: () => void }) {
       if (to === "assigned") return api<Issue>(`/api/v1/admin/issues/${id}/assign`, { json: { staff_id: assignee || staff.data?.items[0]?.id, expected_version: v } });
       return api<Issue>(`/api/v1/admin/issues/${id}/transition`, { json: { to, reason: reason.trim() || null, expected_version: v }, idempotencyKey: newKey() });
     },
-    onSuccess: (d) => { setPending(null); setReason(""); setMsg(null); refresh(d); },
+    onSuccess: (d) => {
+      setPending(null); setReason(""); setMsg(null); refresh(d);
+      demoSignal({ type: "transition", id: d.id, ref: d.public_ref, status: d.status });
+    },
     onError: onErr,
   });
   const prio = useMutation({
@@ -256,6 +315,8 @@ function IssuePanel({ id, onClose }: { id: string; onClose: () => void }) {
     onError: onErr,
   });
   useEffect(() => { if (!assignee && staff.data?.items[0]) setAssignee(staff.data.items[0].id); }, [staff.data, assignee]);
+  const openedRef = issue.data?.public_ref;
+  useEffect(() => { if (openedRef) demoSignal({ type: "ticket_opened", id, ref: openedRef }); }, [id, openedRef]);
 
   if (issue.isLoading) return <div className="rounded-2xl border border-night-line bg-night-2 p-4"><Spinner /></div>;
   if (!issue.data) return <div className="rounded-2xl border border-night-line bg-night-2 p-4 text-alert">Ticket not available.</div>;
@@ -319,7 +380,7 @@ function IssuePanel({ id, onClose }: { id: string; onClose: () => void }) {
         <dt>Resident's suggestion</dt><dd>{i.suggested_category ? `${catLabel(i.suggested_category)} (${i.suggestion?.source ?? "rules"})` : "-"}</dd>
       </dl>
 
-      {i.attachments[0] && <img src={i.attachments[0].url} alt="Photo attached by the resident" className="mt-4 max-h-44 w-full rounded-xl object-cover" />}
+      {i.attachments[0] && <img src={paneUrl(i.attachments[0].url)} alt="Photo attached by the resident" className="mt-4 max-h-44 w-full rounded-xl object-cover" />}
       <div className="mt-4 flex items-center gap-2 text-sm">
         <label htmlFor="prio" className="text-white/60">Priority</label>
         <select id="prio" value={i.priority ?? ""} disabled={prio.isPending} onChange={(e) => e.target.value && prio.mutate(e.target.value)}
@@ -343,7 +404,7 @@ function IssuePanel({ id, onClose }: { id: string; onClose: () => void }) {
                 </li>
               ))}
             </ol>
-            <a href={`/api/v1/admin/issues/${id}/audit`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-cyan underline">
+            <a href={paneUrl(`/api/v1/admin/issues/${id}/audit`)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-cyan underline">
               Raw JSON <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
           </>

@@ -28,6 +28,15 @@ Chrome. Nothing here is connected to the Township of Woolwich.
 | Accessibility: text size, high contrast, reduced motion, keyboard focus rings, skip link, list equivalents for maps, 390 px layout | Done | screenshots at 390 px, no horizontal scroll on 9 routes; no screen-reader audit was run |
 | Voice: browser speech synthesis (read aloud) and speech recognition with a consent step | Done, not verified | Needs a real browser with a microphone; not exercised in headless tests |
 
+| Live demo view: resident + staff side by side in one browser profile, per-pane server sessions | Done | pytest `test_pane_sessions.py` (10 tests: separate sessions, cookie flags, per-pane CSRF, scope mismatch both ways, unknown pane, DEMO_MODE and demo-user only, logout per pane, IDOR between panes); Playwright `live-demo.spec.ts` |
+| Guided demo coach advancing on real events, dismissible, restartable, reset from the guide | Done | Playwright `live-demo.spec.ts`, screenshots at 1440 and 375 px |
+| Home operator console: greeting, 4 KPI cards with "how computed" captions, needs-attention list per role | Done | pytest (`/towns/{slug}/summary` aggregate only), screenshots |
+| Staff dashboard: KPIs, medians from the transition log (min 3), attention rules, charts, open-ticket map | Done | pytest `test_insights.py`, Playwright |
+| Weekly council report, print stylesheet, .html download | Done | pytest (staff only, from DB), Playwright (download) ; printed PDF not checked by hand |
+| Weather now (Open-Meteo, server-side, cached, stale/unavailable labels) | Done | pytest with MockTransport; one live call verified during the build |
+| Report wizard at 375 px with camera capture input | Done | screenshots at 375 px, no horizontal scroll; camera capture not tried on a real phone |
+| Concierge "Answered by" bar and can / cannot panel | Done | headless screenshot of a rules answer |
+
 ## Seeded or sample (fixed, labelled in the UI)
 
 - 7 sample events on a fixed demo calendar (demo "today" Fri 27 Nov 2026, demo weekend 28-29 Nov 2026), one of

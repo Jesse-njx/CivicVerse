@@ -6,6 +6,8 @@ import { useT } from "../lib/i18n";
 import { PERSONAS, roleOf, useLogin, useLogout, useSession } from "../lib/session";
 import { useLive, useLiveBridge } from "../lib/live";
 import { useUI } from "../state/ui";
+import { PANE } from "../lib/api";
+import { demoSignal } from "../lib/demo";
 import AssistantPanel from "./AssistantPanel";
 import { Button } from "./ui";
 
@@ -187,6 +189,10 @@ export default function Layout() {
   const setAssistantOpen = useUI((s) => s.setAssistantOpen);
   useLiveBridge(data?.authenticated ? data.user!.id : null);
   useEffect(() => { setMenu(false); }, [loc.pathname]);
+  // Live demo coach (parent page) follows real state: who is signed in here, and which page is open.
+  const persona = data ? (data.user?.persona ?? null) : undefined;
+  useEffect(() => { if (persona !== undefined) demoSignal({ type: "session", persona }); }, [persona]);
+  useEffect(() => { demoSignal({ type: "route", path: loc.pathname + loc.search }); }, [loc.pathname, loc.search]);
   // Braces matter: newer Chrome returns a Promise from scrollTo, which React would treat as a cleanup.
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
 
@@ -223,6 +229,7 @@ export default function Layout() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-1">
+            {PANE && <span className="rounded-full bg-gold px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate" title="Live demo pane with its own server session">{PANE === "left" ? "Left pane" : "Right pane"}</span>}
             <LiveDot />
             <AccessibilityMenu />
             <LanguageMenu />
@@ -258,7 +265,7 @@ export default function Layout() {
       <main id="main" className="flex-1" tabIndex={-1}>
         <Outlet />
       </main>
-      <footer className="mt-16 border-t border-line bg-sand/60">
+      {!PANE && <footer className="mt-16 border-t border-line bg-sand/60">
         <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1480px] gap-6 px-4 py-10 text-sm text-ink-muted md:grid-cols-3 lg:px-8">
           <div>
             <p className="font-display text-lg text-forest">CivicVerse (hackathon demo)</p>
@@ -273,10 +280,10 @@ export default function Layout() {
             <p className="mt-1">Photos from Wikimedia Commons under CC licences (credited on each image). Map data © OpenStreetMap contributors; online tiles by OpenFreeMap.</p>
           </div>
         </div>
-      </footer>
-      {!loc.pathname.startsWith("/admin") && <button type="button" onClick={() => setAssistantOpen(true)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3.5 font-bold text-white shadow-[var(--shadow-lift)] hover:bg-forest-600 no-print">
-        <MessageCircle className="h-5 w-5" aria-hidden /> {t("Ask a question")}
+      </footer>}
+      {!loc.pathname.startsWith("/admin") && !PANE && <button type="button" onClick={() => setAssistantOpen(true)}
+        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-forest p-3.5 font-bold text-white shadow-[var(--shadow-lift)] hover:bg-forest-600 no-print sm:bottom-5 sm:right-5 sm:px-5">
+        <MessageCircle className="h-5 w-5" aria-hidden /> <span className="sr-only sm:not-sr-only">{t("Ask a question")}</span>
       </button>}
       <AssistantPanel />
       <Toast />

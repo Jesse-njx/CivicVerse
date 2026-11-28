@@ -26,9 +26,12 @@ from app.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
+import httpx  # noqa: E402
+
 from app.db import session_factory  # noqa: E402
 from app.main import app  # noqa: E402
 from app.providers import ai as ai_mod  # noqa: E402
+from app.providers import weather as weather_mod  # noqa: E402
 from app.security import ratelimit  # noqa: E402
 from app.services import seed as seed_mod  # noqa: E402
 
@@ -51,6 +54,8 @@ def _db():
 def _reset_state():
     ratelimit.reset()
     ai_mod.set_provider(ai_mod.DisabledProvider())
+    # No test reaches the network: weather calls fail unless a test injects its own transport.
+    weather_mod.set_transport(httpx.MockTransport(lambda r: httpx.Response(503)))
     db = session_factory()()
     seed_mod.reset_demo(db)
     db.commit()

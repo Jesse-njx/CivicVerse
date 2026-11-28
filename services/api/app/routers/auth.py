@@ -16,7 +16,7 @@ from ..db import get_db
 from ..errors import ApiError
 from ..models import Town, TownMembership, User
 from ..security import ratelimit, sessions
-from ..security.deps import CSRF_COOKIE, Ctx, check_origin, get_ctx
+from ..security.deps import Ctx, check_origin, get_ctx, get_pane
 from ..services.audit import audit
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -51,18 +51,21 @@ def demo_login(body: DemoLogin, request: Request, response: Response, db: Sessio
     user = db.scalar(select(User).where(User.persona == body.persona, User.is_demo.is_(True)))
     if user is None:
         raise ApiError(503, "not_seeded", "Demo data is not seeded yet.")
-    old = sessions.lookup(db, request.cookies.get(sessions.COOKIE_NAME))
+    pane = get_pane(request)  # None = the normal session; "left"/"right" = a Live demo pane
+    cookie_name, csrf_cookie = sessions.cookie_names(pane)
+    scope = sessions.scope_for(pane)
+    old = sessions.lookup(db, request.cookies.get(cookie_name), scope=scope)
     if old:
         sessions.revoke(db, old)
-    token, csrf, _ = sessions.create_session(db, user.id)
+    token, csrf, _ = sessions.create_session(db, user.id, scope=scope)
     audit(db, town_id=None, actor_id=user.id, action="auth.demo_login", resource_type="session", resource_id=None,
-          meta={"persona": body.persona})
+          meta={"persona": body.persona, **({"pane": pane} if pane else {})})
     db.commit()
     s = get_settings()
     max_age = s.session_ttl_hours * 3600
-    response.set_cookie(sessions.COOKIE_NAME, token, max_age=max_age, httponly=True, samesite="lax",
+    response.set_cookie(cookie_name, token, max_age=max_age, httponly=True, samesite="lax",
                         secure=s.cookie_secure, path="/")
-    response.set_cookie(CSRF_COOKIE, csrf, max_age=max_age, httponly=False, samesite="strict",
+    response.set_cookie(csrf_cookie, csrf, max_age=max_age, httponly=False, samesite="strict",
                         secure=s.cookie_secure, path="/")
     response.headers["Cache-Control"] = "no-store"
     return _me(db, user)
@@ -75,6 +78,7 @@ def logout(request: Request, response: Response, ctx: Ctx = Depends(get_ctx), db
         sessions.revoke(db, ctx.session)
         audit(db, town_id=None, actor_id=ctx.user.id, action="auth.logout", resource_type="session", resource_id=None)
         db.commit()
-    response.delete_cookie(sessions.COOKIE_NAME, path="/")
-    response.delete_cookie(CSRF_COOKIE, path="/")
+    cookie_name, csrf_cookie = sessions.cookie_names(get_pane(request))
+    response.delete_cookie(cookie_name, path="/")
+    response.delete_cookie(csrf_cookie, path="/")
     return {"authenticated": False}

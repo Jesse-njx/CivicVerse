@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import statistics
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -32,7 +31,7 @@ from ..models import (
 from ..providers.ai import get_provider
 from ..providers.data import MunicipalOpenDataProvider
 from ..security.deps import Ctx, check_origin, get_town, require_role, require_user
-from ..services import idempotency
+from ..services import idempotency, insights
 from ..services import issues as svc
 from ..services import search as search_svc
 from ..services import state_machine as sm
@@ -181,33 +180,44 @@ def town_audit(town_id: str = "st-jacobs", limit: int = Query(default=50, ge=1, 
 @router.get("/metrics")
 def metrics(town_id: str = "st-jacobs", ctx: Ctx = Depends(require_user), db: Session = Depends(get_db)):
     town = _staff(ctx, db, town_id)
-    by_status = dict(db.execute(select(Issue.status, func.count()).where(Issue.town_id == town.id).group_by(Issue.status)).all())
-    by_cat = dict(db.execute(select(Issue.category, func.count()).where(Issue.town_id == town.id,
-                                                                         Issue.status.in_(sm.OPEN_STATES))
-                             .group_by(Issue.category)).all())
+    c = insights.counts(db, town.id)
     workload = db.execute(select(User.display_name, func.count()).join(Issue, Issue.assigned_staff_id == User.id)
                           .where(Issue.town_id == town.id, Issue.status.in_(["assigned", "in_progress"]))
                           .group_by(User.display_name)).all()
-    # Time to acknowledge: computed from real transition rows.
-    created = dict(db.execute(select(IssueTransition.issue_id, IssueTransition.ts).join(Issue, Issue.id == IssueTransition.issue_id)
-                              .where(Issue.town_id == town.id, IssueTransition.new_state == "submitted",
-                                     IssueTransition.old_state.is_(None))).all())
-    acks = db.execute(select(IssueTransition.issue_id, func.min(IssueTransition.ts)).join(Issue, Issue.id == IssueTransition.issue_id)
-                      .where(Issue.town_id == town.id, IssueTransition.new_state == "acknowledged")
-                      .group_by(IssueTransition.issue_id)).all()
-    hours = [(ts - created[i]).total_seconds() / 3600 for i, ts in acks if i in created]
+    # Durations: computed from real transition rows; medians only when at least MIN_SAMPLE tickets got there.
+    d = insights.durations(db, town.id)
     p = get_provider()
     ai_usage = None
     if getattr(p, "usage", None):
         ai_usage = {"requests": p.usage.requests, "failures": p.usage.failures,
                     "prompt_tokens": p.usage.prompt_tokens, "completion_tokens": p.usage.completion_tokens}
-    return {"status_counts": {s: by_status.get(s, 0) for s in sm.STATES},
-            "open_by_category": by_cat,
-            "workload": [{"staff": n, "open_assigned": c} for n, c in workload],
-            "median_hours_to_acknowledge": round(statistics.median(hours), 1) if hours else None,
-            "acknowledged_sample_size": len(hours),
+    return {"status_counts": c["status_counts"],
+            "open_by_category": {k: v["open"] for k, v in c["by_category"].items() if v["open"]},
+            "by_category": c["by_category"],
+            "workload": [{"staff": n, "open_assigned": n_} for n, n_ in workload],
+            "durations": d,
+            "median_hours_to_acknowledge": d["acknowledge"]["median_hours"],
+            "acknowledged_sample_size": d["acknowledge"]["sample_size"],
             "live_streams": broker.count(), "ai_usage": ai_usage,
             "note": "Computed from the demo database (includes seeded sample tickets)."}
+
+
+@router.get("/attention")
+def needs_attention(town_id: str = "st-jacobs", ctx: Ctx = Depends(require_user), db: Session = Depends(get_db)):
+    """Open tickets that match a fixed rule (see `rules`). Code decides; nothing here is a model output."""
+    town = _staff(ctx, db, town_id)
+    return {"items": insights.attention(db, town.id), "rules": insights.RULES}
+
+
+@router.get("/report")
+def council_report(town_id: str = "st-jacobs", days: int = Query(default=7, ge=1, le=31),
+                   ctx: Ctx = Depends(require_user), db: Session = Depends(get_db)):
+    """Weekly summary for council / management, computed from the database at request time."""
+    town = _staff(ctx, db, town_id)
+    audit(db, town_id=town.id, actor_id=ctx.user.id, action="report.weekly", resource_type="report", resource_id=None,
+          meta={"days": days})
+    db.commit()
+    return insights.weekly_report(db, town, days=days)
 
 
 @router.get("/heatmap")
