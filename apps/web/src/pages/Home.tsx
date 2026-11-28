@@ -1,0 +1,243 @@
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
+import { ArrowRight, Bus, CalendarDays, FileText, Compass, Library, MapPin, Megaphone, Recycle, Route, Search, Trees, TriangleAlert, Users, X, Accessibility, Phone } from "lucide-react";
+import clsx from "clsx";
+import TownMap from "../components/TownMap";
+import DemoLogin from "../components/DemoLogin";
+import { Badge, Button, SourceNote } from "../components/ui";
+import { api, errorMessage, TOWN, type Citation, type Place } from "../lib/api";
+import { useT } from "../lib/i18n";
+import { useAnnouncements, useEvents, usePlaces, useTown } from "../lib/queries";
+import { CATEGORY_LABEL, fmtDateTime } from "../lib/format";
+import { cardHref } from "../components/ConciergeChat";
+import { useUI } from "../state/ui";
+
+function HeroSearch() {
+  const t = useT();
+  const [q, setQ] = useState("");
+  const search = useMutation({
+    mutationFn: (query: string) => api<{ results: Citation[] }>("/api/v1/search", { json: { town_id: TOWN, query, limit: 8 } }),
+  });
+  return (
+    <div className="relative">
+      <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) search.mutate(q.trim()); }}
+        className="flex items-center gap-2 rounded-full border-2 border-forest/15 bg-paper p-1.5 pl-5 shadow-[var(--shadow-lift)] focus-within:border-forest">
+        <Search className="h-6 w-6 shrink-0 text-forest" aria-hidden />
+        <label htmlFor="hero-search" className="sr-only">{t("What are you looking for today?")}</label>
+        <input id="hero-search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={200}
+          placeholder={t("What are you looking for today?")} className="min-w-0 flex-1 bg-transparent py-2.5 text-lg outline-none placeholder:text-ink-muted/80" />
+        <Button type="submit" size="lg" className="shrink-0">{t("Search")}</Button>
+      </form>
+      {(search.data || search.isError) && (
+        <div className="absolute inset-x-0 top-full z-20 mt-2 rounded-2xl border border-line bg-paper p-3 shadow-[var(--shadow-lift)]" aria-live="polite">
+          <div className="mb-1 flex items-center justify-between px-1">
+            <p className="text-sm font-bold text-ink-muted">{search.isError ? errorMessage(search.error) : `${search.data!.results.length} published records`}</p>
+            <button type="button" onClick={() => search.reset()} aria-label="Close results" className="rounded-full p-1 hover:bg-sand"><X className="h-4 w-4" aria-hidden /></button>
+          </div>
+          {search.data?.results.length === 0 && <p className="px-1 py-2">Nothing found. Try "library", "garbage" or "parking".</p>}
+          <ul className="max-h-80 overflow-y-auto">
+            {search.data?.results.map((r) => (
+              <li key={r.record_id}>
+                <Link to={cardHref(r)} className="block rounded-xl px-3 py-2 hover:bg-forest-50">
+                  <span className="text-xs font-bold uppercase tracking-wide text-lake-700">{r.record_type} · {CATEGORY_LABEL[r.category] ?? r.category}</span>
+                  <span className="block font-semibold">{r.title}</span>
+                  <span className="line-clamp-1 block text-sm text-ink-muted">{r.excerpt}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LandmarkCard({ place, onClose }: { place: Place; onClose: () => void }) {
+  return (
+    <div className="anim-in absolute bottom-4 left-4 right-4 z-10 overflow-hidden rounded-2xl bg-paper shadow-[var(--shadow-lift)] sm:right-auto sm:w-[360px]" role="dialog" aria-label={place.name}>
+      {place.photo && (
+        <figure className="relative">
+          <img src={place.photo.small} alt={`Photo: ${place.name}`} className="h-40 w-full object-cover" />
+          <figcaption className="absolute bottom-0 right-0 bg-black/55 px-2 py-0.5 text-[10px] text-white">
+            {place.photo.author} · <a className="underline" href={place.photo.source_page} target="_blank" rel="noopener noreferrer">{place.photo.license}</a>
+          </figcaption>
+        </figure>
+      )}
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-xl font-semibold text-forest">{place.name}</h3>
+          <button type="button" onClick={onClose} className="rounded-full p-1 hover:bg-sand" aria-label="Close"><X className="h-4 w-4" aria-hidden /></button>
+        </div>
+        {place.address && <p className="mt-1 flex items-center gap-1 text-sm"><MapPin className="h-4 w-4 text-lake" aria-hidden />{place.address}</p>}
+        <p className="mt-2 line-clamp-3 text-sm text-ink-muted">{place.description}</p>
+        <SourceNote source={place.source} compact />
+        <Link to={`/explore?place=${place.id}`} className="mt-3 inline-flex items-center gap-1 font-semibold text-forest underline">Open in Explore <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+      </div>
+    </div>
+  );
+}
+
+const SERVICE_TILES = [
+  { cat: "waste", icon: Recycle, label: "Waste & Recycling" },
+  { cat: "roads", icon: Route, label: "Roads" },
+  { cat: "permits", icon: FileText, label: "Permits" },
+  { cat: "community_support", icon: Users, label: "Community Support" },
+  { cat: "library", icon: Library, label: "Library" },
+  { cat: "recreation", icon: Trees, label: "Recreation" },
+  { cat: "accessibility", icon: Accessibility, label: "Accessibility" },
+  { cat: "town_contacts", icon: Phone, label: "Town Contacts" },
+];
+
+export default function Home() {
+  const t = useT();
+  const nav = useNavigate();
+  const town = useTown();
+  const places = usePlaces({ includeBusinesses: false });
+  const weekend = useEvents("weekend");
+  const today = useEvents("today");
+  const ann = useAnnouncements();
+  const reduceMotion = useUI((s) => s.reduceMotion);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [mode3d, setMode3d] = useState(true);
+  const [introKey, setIntroKey] = useState(0);
+  const landmarks = useMemo(() => (places.data?.items ?? []).filter((p) => p.landmark && p.location), [places.data]);
+  const sel = landmarks.find((p) => p.id === selected) ?? null;
+  const dc = town.data?.demo_calendar;
+
+  return (
+    <>
+      <section className="relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(242,179,107,0.18),transparent_55%)]" aria-hidden />
+        <div className="relative mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1480px] gap-8 px-4 pb-10 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:px-8 lg:pt-12">
+          <div className="flex flex-col justify-center">
+            <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-lake-700">St. Jacobs · Township of Woolwich, Ontario</p>
+            <h1 className="text-5xl font-semibold leading-[1.02] text-forest sm:text-6xl xl:text-7xl">{t("Your town, one place.")}</h1>
+            <p className="mt-5 max-w-xl text-xl text-ink-muted">
+              Find places, services and events, report a problem in under a minute, and follow it until it is fixed - all on one map of the village.
+            </p>
+            <div className="mt-7"><HeroSearch /></div>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button size="lg" onClick={() => nav("/explore")}><Compass className="h-5 w-5" aria-hidden /> {t("Explore town")}</Button>
+              <Button size="lg" variant="secondary" onClick={() => nav("/services")}><Search className="h-5 w-5" aria-hidden /> {t("Find a service")}</Button>
+              <Button size="lg" variant="gold" onClick={() => nav("/report")}><TriangleAlert className="h-5 w-5" aria-hidden /> {t("Report an issue")}</Button>
+            </div>
+          </div>
+
+          <div className="relative">
+            {/* Desktop/tablet: interactive miniature. Phones: static photo + list (no WebGL). */}
+            <div className="relative hidden h-[min(640px,70vh)] min-h-[460px] overflow-hidden rounded-[2rem] border border-line shadow-[var(--shadow-lift)] md:block">
+              <TownMap key={`${mode3d}-${introKey}`} variant="hero" threeD={mode3d} intro={mode3d && !reduceMotion} places={landmarks} showLabels
+                selectedId={selected} onSelect={setSelected} className="h-full w-full" ariaLabel="Interactive miniature map of St. Jacobs. Landmarks are buttons; the same places are listed below." />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-cream/70 to-transparent" aria-hidden />
+              <p className="absolute left-4 top-4 max-w-[55%] rounded-xl bg-paper/95 px-3 py-1.5 text-xs font-semibold text-slate shadow">
+                {mode3d ? "Illustrative miniature: building heights are estimates (gold = mapped OSM height)" : "2D map · OpenStreetMap data"}
+              </p>
+              <div className="absolute right-4 top-4 flex gap-2">
+                {mode3d && !reduceMotion && <Button size="sm" variant="secondary" onClick={() => setIntroKey((k) => k + 1)}>Replay</Button>}
+                <Button size="sm" variant="secondary" onClick={() => setMode3d((v) => !v)}>{mode3d ? "Skip · Explore in 2D" : "Show 3D miniature"}</Button>
+              </div>
+              {sel && <LandmarkCard place={sel} onClose={() => setSelected(null)} />}
+            </div>
+            <figure className="overflow-hidden rounded-[1.5rem] border border-line md:hidden">
+              <img src="/photos/st-jacobs-aerial-sm.webp" alt="Aerial photo of St. Jacobs in autumn" className="h-56 w-full object-cover" />
+              <figcaption className="bg-paper px-3 py-1.5 text-xs text-ink-muted">Aerial view of St. Jacobs · Saskia2586, CC BY-SA 3.0 (Wikimedia Commons)</figcaption>
+            </figure>
+            <ul className="mt-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Landmarks">
+              {landmarks.map((p) => (
+                <li key={p.id} className="shrink-0">
+                  <button type="button" aria-pressed={selected === p.id}
+                    onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setSelected(p.id) : nav(`/explore?place=${p.id}`))}
+                    className={clsx("rounded-full border px-3.5 py-1.5 text-sm font-semibold", selected === p.id ? "border-forest bg-forest text-white" : "border-line bg-paper hover:bg-sand")}>
+                    {p.name.replace(/ \(.*\)$/, "")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="today-title" className="border-y border-line bg-paper/70">
+        <div className="mx-auto max-w-[1480px] px-4 py-6 lg:px-8">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="today-title" className="text-2xl font-semibold text-forest">{t("Today in Town")}</h2>
+            {dc && <p className="text-sm text-ink-muted">Demo calendar date: <strong>{new Date(dc.today + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</strong> - fixed so the demo is repeatable.</p>}
+          </div>
+          <ul className="flex snap-x gap-3 overflow-x-auto pb-2 no-scrollbar">
+            {(ann.data?.items ?? []).map((a) => (
+              <li key={a.id} className="w-80 shrink-0 snap-start rounded-2xl border border-line bg-cream p-4">
+                <div className="flex items-center gap-2">
+                  <Megaphone className="h-4 w-4 text-gold-700" aria-hidden />
+                  {a.is_sample ? <Badge tone="sample">Sample notice</Badge> : <Badge tone="verified">Township notice</Badge>}
+                </div>
+                <p className="mt-2 font-bold">{a.title}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{a.body}</p>
+                {a.source?.url && <a className="mt-1 inline-block text-sm font-semibold text-forest underline" href={a.source.url} target="_blank" rel="noopener noreferrer">Official notice</a>}
+              </li>
+            ))}
+            {[...(today.data?.items ?? []), ...(weekend.data?.items ?? [])].slice(0, 6).map((e) => (
+              <li key={e.id + "t"} className="w-72 shrink-0 snap-start rounded-2xl border border-line bg-cream p-4">
+                <div className="flex items-center gap-2">
+                  <CalendarDays className="h-4 w-4 text-lake" aria-hidden />
+                  {e.is_sample ? <Badge tone="sample">Sample event</Badge> : <Badge tone="verified">Township listing</Badge>}
+                  {e.event_status !== "scheduled" && <Badge tone="alert">{e.event_status}</Badge>}
+                </div>
+                <Link to={`/events/${e.id}`} className="mt-2 block font-bold hover:underline">{e.title}</Link>
+                <p className="text-sm text-ink-muted">{fmtDateTime(e.start_at)}{e.venue ? ` · ${e.venue.name}` : ""}</p>
+              </li>
+            ))}
+            <li className="w-72 shrink-0 snap-start rounded-2xl border border-line bg-cream p-4">
+              <div className="flex items-center gap-2"><Library className="h-4 w-4 text-lake" aria-hidden /><Badge tone="verified">Library</Badge></div>
+              <p className="mt-2 font-bold">St. Jacobs Library</p>
+              <p className="text-sm text-ink-muted">29 Queensway Dr · 519-664-3443. Branch hours: see rwlibrary.ca.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[1480px] px-4 pt-12 lg:px-8" aria-label="Sample roles">
+        <div className="rounded-[2rem] border border-line bg-paper p-6 shadow-[var(--shadow-soft)] lg:p-8">
+          <DemoLogin redirect={{ staff: "/admin", admin: "/admin" }} />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[1480px] px-4 pt-14 lg:px-8" aria-labelledby="svc-title">
+        <div className="flex items-end justify-between">
+          <h2 id="svc-title" className="text-3xl font-semibold text-forest">Popular services</h2>
+          <Link to="/services" className="font-semibold text-forest underline">All services</Link>
+        </div>
+        <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+          {SERVICE_TILES.map(({ cat, icon: Icon, label }) => (
+            <li key={cat}>
+              <Link to={`/services?category=${cat}`} className="flex h-full items-center gap-3 rounded-2xl border border-line bg-paper p-4 font-bold hover:border-forest hover:bg-forest-50">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-forest-50 text-forest"><Icon className="h-6 w-6" aria-hidden /></span>
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mx-auto max-w-[1480px] px-4 pt-14 lg:px-8" aria-labelledby="see-title">
+        <h2 id="see-title" className="text-3xl font-semibold text-forest">See the village</h2>
+        <p className="mt-1 text-ink-muted">Real photographs from Wikimedia Commons, credited on each image.</p>
+        <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {landmarks.filter((p) => p.photo).slice(0, 4).map((p) => (
+            <li key={p.id}>
+              <Link to={`/explore?place=${p.id}`} className="group block overflow-hidden rounded-[var(--radius-card)] border border-line bg-paper">
+                <img src={p.photo!.small} alt={`Photo: ${p.name}`} loading="lazy" className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <div className="p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-lake-700">{CATEGORY_LABEL[p.category]}</p>
+                  <p className="font-display text-lg text-forest">{p.name}</p>
+                  <p className="mt-1 text-[11px] text-ink-muted">Photo: {p.photo!.author} · {p.photo!.license}</p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 flex items-center gap-2 text-sm text-ink-muted"><Bus className="h-4 w-4" aria-hidden /> Getting here: GRT Route 21 runs between Elmira and Waterloo (Township of Woolwich). <Link className="underline" to="/services?q=transit">Details</Link></p>
+      </section>
+    </>
+  );
+}

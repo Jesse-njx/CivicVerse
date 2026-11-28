@@ -1,0 +1,56 @@
+# Demo path (about 2 minutes)
+
+Everything below was walked through in headless Chrome against `./scripts/dev.sh`. Steps 5-10 are also the automated
+Playwright test `apps/web/e2e/ticket-loop.spec.ts`.
+
+## Before you start
+
+1. Run `./scripts/dev.sh` and wait for "CivicVerse is starting".
+2. Open two browser windows side by side. The right one must have its own cookies: use a private/incognito window
+   or a second browser profile. Two tabs in the same window share one session and will not work.
+3. Right window: open http://localhost:5175, click **Staff** under "Try the demo with a sample role". It opens the
+   Operations console. Click **Reset demo**, then **Reset**, to return the workspace to its seeded state.
+4. Left window: open http://localhost:5175 and stay signed out for now.
+
+## Click by click
+
+| # | Window | Action | What to point at |
+|---|---|---|---|
+| 1 | Left | Home page loads with the 3D miniature of the village. | "Illustrative miniature" note: heights are estimates unless mapped in OSM. |
+| 2 | Left | Click the **St. Jacobs Schoolhouse Theatre** chip under the map (or its pin). | Card with Commons photo credit and the "OpenStreetMap community data" source line. |
+| 3 | Left | Click **Ask a question** (bottom right), then the suggestion **What can I do this weekend?** | Answer is labelled "Rule-based · from published records". Cards marked **Sample (fictional)** sit beside the real Township Winter Market listing. |
+| 4 | Left | Click **Show on map**. | Explore opens with the four venues ringed in gold and everything else dimmed. |
+| 5 | Left | Click **Report** in the header. Pick **Resident A**. | Sample roles, no passwords. |
+| 6 | Left | **Use the sample street-light photo**. | Real upload: the server re-encodes it and strips EXIF. Caption says it is a Rotterdam sample photo, CC BY-SA. |
+| 7 | Left | **Next: location**, then **Pin at map centre** (or tap the map). **Next: details**. | Keyboard-friendly pin; "near ..." uses the nearest mapped place. |
+| 8 | Left | Type: *The street light outside the theatre on King Street has been out for three nights.* Click **Suggest a category**. | Suggestion "Street light" from keyword rules. The radio is preselected and can be changed. |
+| 9 | Left | Tick both boxes and press **Submit request**. | Reference like `SJ-7K2QXD`. Right window: toast "New report ... in the staff queue" and the ticket at the top of the queue, no reload. |
+| 10 | Left | Click **Track this request**. Leave this window alone from now on. | Status "Submitted", timeline, private photo. |
+| 11 | Right | Click the new ticket in the queue. Then **Acknowledge** → **Assign…** → **Confirm assignment** → **Start work** → **Mark resolved**. | Each click is a real API call with optimistic locking. The state machine only offers legal next steps. |
+| 12 | Left | Watch the status badge and timeline change to **Resolved** without touching the window. | Server-sent events push only the ticket ID and status. The page then re-reads the ticket from the API. |
+| 13 | Right | In the ticket panel, open **Audit record (from the API)** and click **Raw JSON**. Or open the **Audit log** tab. | Append-only audit rows with actor, action and request id. Transition rows are in the same JSON. |
+
+Optional extras if there is time:
+
+- Sign the left window in as **Resident B** (header "Sample role" menu) and open the same `/requests/<id>` URL:
+  "Request not found". The server returns 404, not the ticket.
+- Ask the concierge "my house is on fire": it returns the static 9-1-1 notice and makes no model call.
+- Health and capabilities: http://127.0.0.1:8103/healthz, http://127.0.0.1:8103/readyz,
+  http://127.0.0.1:8103/api/v1/capabilities (states that photo analysis is unavailable because the model is text-only).
+
+## If something stalls
+
+- No live update in the right window: the header shows "Live" when the SSE stream is connected. If it falls back to
+  "Polling", updates still arrive within 3 seconds.
+- Map blank: the page works without WebGL. Use **List view** on Explore. The report wizard's **Pin at map centre**
+  still places a pin at the village centre.
+- Anything else: **Reset demo** in the staff console restores the seeded state (demo workspace only).
+
+## Notes for the pitch script
+
+- The staff sequence is Acknowledge → Assign → Start work → Mark resolved. "Resolved" cannot be reached directly from
+  "Assigned"; the server enforces this order.
+- The concierge answers with deterministic rules by default. The live GLM model is opt-in per question (the "Use AI
+  model" checkbox) because one live answer took about 95 seconds in testing.
+- Businesses are OpenStreetMap community data, not sample content. Events are a mix: four Township listings and seven
+  labelled sample events.

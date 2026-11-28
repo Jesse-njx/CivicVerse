@@ -1,0 +1,738 @@
+{
+ "attribution": "(c) OpenStreetMap contributors, ODbL 1.0",
+ "osm_base_timestamp": "2026-11-28T06:20:21Z",
+ "pois": [
+  {
+   "osm_id": "node/1606934108",
+   "lat": 43.53894,
+   "lon": -80.55346,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Stone Crock"
+   }
+  },
+  {
+   "osm_id": "node/1606934133",
+   "lat": 43.53855,
+   "lon": -80.55353,
+   "tags": {
+    "name": "St.Jacobs Meat and Cheese",
+    "shop": "butcher"
+   }
+  },
+  {
+   "osm_id": "node/1606934181",
+   "lat": 43.5392,
+   "lon": -80.5534,
+   "tags": {
+    "name": "Stone Crock Bakery",
+    "opening_hours": "Mo-Sa 08:00-17:00; Su 11:00-17:00",
+    "shop": "bakery"
+   }
+  },
+  {
+   "osm_id": "node/1606934261",
+   "lat": 43.53985,
+   "lon": -80.55373,
+   "tags": {
+    "name": "Home Hardware",
+    "shop": "doityourself"
+   }
+  },
+  {
+   "osm_id": "node/1606934262",
+   "lat": 43.53948,
+   "lon": -80.55335,
+   "tags": {
+    "amenity": "bank",
+    "name": "Scotiabank"
+   }
+  },
+  {
+   "osm_id": "node/1606934285",
+   "lat": 43.53929,
+   "lon": -80.55342,
+   "tags": {
+    "amenity": "post_office",
+    "name": "St. Jacobs Post Office"
+   }
+  },
+  {
+   "osm_id": "node/3809453838",
+   "lat": 43.54454,
+   "lon": -80.55174,
+   "tags": {
+    "addr:housenumber": "5",
+    "addr:street": "Parkside Drive",
+    "amenity": "restaurant",
+    "name": "Harvest Moon Family Restaurant",
+    "website": "https://www.harvestmoonrestaurant.ca/",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "osm_id": "node/4035439859",
+   "lat": 43.54035,
+   "lon": -80.55361,
+   "tags": {
+    "addr:housenumber": "5",
+    "addr:street": "Front Street",
+    "name": "Kultrun Market, Gift Shop",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/5224354722",
+   "lat": 43.53806,
+   "lon": -80.55697,
+   "tags": {
+    "addr:housenumber": "50",
+    "addr:street": "Isabella Street",
+    "name": "Waterloo Central Railway Resoration Shop",
+    "opening_hours": "Mo-Sa 08:00-16:00",
+    "tourism": "museum",
+    "website": "https://waterloocentralrailway.com/"
+   }
+  },
+  {
+   "osm_id": "node/5360909170",
+   "lat": 43.53114,
+   "lon": -80.55459,
+   "tags": {
+    "addr:housenumber": "1212",
+    "addr:street": "King Street North",
+    "amenity": "fuel",
+    "name": "UPI Energy"
+   }
+  },
+  {
+   "osm_id": "node/6152427274",
+   "lat": 43.5407,
+   "lon": -80.55351,
+   "tags": {
+    "amenity": "cafe",
+    "name": "EcoCafe",
+    "opening_hours": "Mo-Fr,Sa 07:00-18:00; Su 09:00-18:00; PH 10:00-18:00"
+   }
+  },
+  {
+   "osm_id": "node/6615177446",
+   "lat": 43.53108,
+   "lon": -80.55557,
+   "tags": {
+    "name": "Home Hardware Building Centre",
+    "shop": "doityourself",
+    "website": "https://www.homehardware.ca/en/store/15762"
+   }
+  },
+  {
+   "osm_id": "node/7426928803",
+   "lat": 43.54034,
+   "lon": -80.55388,
+   "tags": {
+    "addr:housenumber": "7",
+    "addr:street": "Front Street",
+    "name": "Xclusive Elements",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7431625768",
+   "lat": 43.53896,
+   "lon": -80.55384,
+   "tags": {
+    "addr:housenumber": "1399",
+    "addr:street": "King Street North",
+    "name": "Magnolia's Of St Jacobs",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7434551258",
+   "lat": 43.53717,
+   "lon": -80.55368,
+   "tags": {
+    "addr:housenumber": "1360",
+    "addr:street": "King Street North",
+    "name": "Raspberry Boutique",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7797360602",
+   "lat": 43.53919,
+   "lon": -80.55456,
+   "tags": {
+    "addr:housenumber": "29",
+    "addr:street": "Queensway Drive",
+    "amenity": "library",
+    "name": "Region of Waterloo Library - St. Jacobs Branch"
+   }
+  },
+  {
+   "osm_id": "node/7963813784",
+   "lat": 43.53614,
+   "lon": -80.55393,
+   "tags": {
+    "name": "Hillside Varity",
+    "shop": "convenience"
+   }
+  },
+  {
+   "osm_id": "node/7963843585",
+   "lat": 43.5344,
+   "lon": -80.55182,
+   "tags": {
+    "amenity": "public_bookcase",
+    "name": "Little Free Library"
+   }
+  },
+  {
+   "osm_id": "node/7963843586",
+   "lat": 43.53956,
+   "lon": -80.55445,
+   "tags": {
+    "amenity": "theatre",
+    "name": "St.Jacobs School House Theater"
+   }
+  },
+  {
+   "osm_id": "node/7963843592",
+   "lat": 43.54057,
+   "lon": -80.55418,
+   "tags": {
+    "name": "Gina's Closet Bridal Shop",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7963843594",
+   "lat": 43.54039,
+   "lon": -80.55443,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Those Pizza Guys"
+   }
+  },
+  {
+   "osm_id": "node/7963843595",
+   "lat": 43.54042,
+   "lon": -80.55465,
+   "tags": {
+    "name": "Private Suite In St.Jacobs",
+    "tourism": "guest_house"
+   }
+  },
+  {
+   "osm_id": "node/7963843597",
+   "lat": 43.54017,
+   "lon": -80.55364,
+   "tags": {
+    "name": "Weathered Gate, Gift Shop",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7963843598",
+   "lat": 43.53957,
+   "lon": -80.55383,
+   "tags": {
+    "name": "Hamel Brooms",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7963843599",
+   "lat": 43.53942,
+   "lon": -80.55404,
+   "tags": {
+    "addr:housenumber": "1407",
+    "addr:street": "King Street North",
+    "amenity": "place_of_worship",
+    "name": "Saint James Evangelical Lutheran Church"
+   }
+  },
+  {
+   "osm_id": "node/7963843600",
+   "lat": 43.53887,
+   "lon": -80.55385,
+   "tags": {
+    "name": "A Gift to Remeber",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7963843601",
+   "lat": 43.53868,
+   "lon": -80.55384,
+   "tags": {
+    "name": "Angel Treasures",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7963843602",
+   "lat": 43.53803,
+   "lon": -80.55405,
+   "tags": {
+    "amenity": "ice_cream",
+    "name": "The Ice Cream Salon"
+   }
+  },
+  {
+   "osm_id": "node/7963853373",
+   "lat": 43.53886,
+   "lon": -80.55101,
+   "tags": {
+    "addr:housenumber": "3",
+    "addr:street": "Water Street",
+    "amenity": "fire_station",
+    "name": "St. Jacobs Fire Station"
+   }
+  },
+  {
+   "osm_id": "node/7964624083",
+   "lat": 43.53807,
+   "lon": -80.55355,
+   "tags": {
+    "name": "Toy Soup",
+    "shop": "toys"
+   }
+  },
+  {
+   "osm_id": "node/7964624084",
+   "lat": 43.53851,
+   "lon": -80.55403,
+   "tags": {
+    "name": "Red Caoral",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964625185",
+   "lat": 43.53843,
+   "lon": -80.55405,
+   "tags": {
+    "name": "Christmas in St.Jacobs",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964625187",
+   "lat": 43.53785,
+   "lon": -80.55406,
+   "tags": {
+    "name": "It's Artictic - The Gift & Garden Place",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964625188",
+   "lat": 43.53777,
+   "lon": -80.55332,
+   "tags": {
+    "name": "Traces of Heaven",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964625189",
+   "lat": 43.53828,
+   "lon": -80.5535,
+   "tags": {
+    "name": "Rhumba",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964625191",
+   "lat": 43.54057,
+   "lon": -80.55408,
+   "tags": {
+    "name": "Conestoga River Pottery",
+    "shop": "pottery"
+   }
+  },
+  {
+   "osm_id": "node/7964625192",
+   "lat": 43.53726,
+   "lon": -80.55427,
+   "tags": {
+    "name": "Spoil The dog Bakery",
+    "shop": "pet"
+   }
+  },
+  {
+   "osm_id": "node/7964625193",
+   "lat": 43.53862,
+   "lon": -80.55386,
+   "tags": {
+    "name": "Wild Willow Boutique",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964625194",
+   "lat": 43.53857,
+   "lon": -80.55386,
+   "tags": {
+    "name": "St. Jacobs Mennonite Quilts",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964730147",
+   "lat": 43.53907,
+   "lon": -80.55379,
+   "tags": {
+    "name": "FYiDoctors",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730149",
+   "lat": 43.53906,
+   "lon": -80.55344,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Jacob's Grill",
+    "opening_hours": "Mo-We, Su 11:30-19:00; Th-Sa 11:30-20:00"
+   }
+  },
+  {
+   "osm_id": "node/7964730150",
+   "lat": 43.53865,
+   "lon": -80.55352,
+   "tags": {
+    "name": "The Farm Pantry",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964730151",
+   "lat": 43.53867,
+   "lon": -80.55385,
+   "tags": {
+    "name": "The Bath Market",
+    "shop": "bathroom_furnishing"
+   }
+  },
+  {
+   "osm_id": "node/7964730152",
+   "lat": 43.53798,
+   "lon": -80.55343,
+   "tags": {
+    "name": "St.Jacobs book store",
+    "shop": "books"
+   }
+  },
+  {
+   "osm_id": "node/7964730153",
+   "lat": 43.53782,
+   "lon": -80.55366,
+   "tags": {
+    "name": "Tribeca",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964730154",
+   "lat": 43.53775,
+   "lon": -80.55402,
+   "tags": {
+    "name": "Spanner",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730155",
+   "lat": 43.53771,
+   "lon": -80.55403,
+   "tags": {
+    "name": "Thatch & Fringe",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730156",
+   "lat": 43.53765,
+   "lon": -80.55404,
+   "tags": {
+    "name": "Essentially Black",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730157",
+   "lat": 43.5376,
+   "lon": -80.55405,
+   "tags": {
+    "name": "La Cr\u00e8me",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730158",
+   "lat": 43.53758,
+   "lon": -80.5536,
+   "tags": {
+    "name": "Toman Tire Service",
+    "shop": "tyres"
+   }
+  },
+  {
+   "osm_id": "node/7964730159",
+   "lat": 43.53744,
+   "lon": -80.55405,
+   "tags": {
+    "name": "Taste",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964730160",
+   "lat": 43.53741,
+   "lon": -80.55369,
+   "tags": {
+    "name": "Lizzy R",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730161",
+   "lat": 43.53741,
+   "lon": -80.55405,
+   "tags": {
+    "name": "Tea, Earth & Sky",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964730162",
+   "lat": 43.53738,
+   "lon": -80.55406,
+   "tags": {
+    "name": "The Boutique Store",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730163",
+   "lat": 43.53727,
+   "lon": -80.55407,
+   "tags": {
+    "name": "Calling Crow Communications",
+    "shop": "stationery"
+   }
+  },
+  {
+   "osm_id": "node/7964730164",
+   "lat": 43.53725,
+   "lon": -80.55443,
+   "tags": {
+    "name": "Victoria Antique & Heirlooms",
+    "shop": "antiques"
+   }
+  },
+  {
+   "osm_id": "node/7964730165",
+   "lat": 43.53788,
+   "lon": -80.5543,
+   "tags": {
+    "name": "Grand River Gorment Co. Trading Post",
+    "shop": "gift"
+   }
+  },
+  {
+   "osm_id": "node/7964730166",
+   "lat": 43.54,
+   "lon": -80.55368,
+   "tags": {
+    "name": "Homehardwear Appliance Outlet",
+    "shop": "hardware"
+   }
+  },
+  {
+   "osm_id": "node/7964730167",
+   "lat": 43.54026,
+   "lon": -80.55362,
+   "tags": {
+    "name": "Ashfield's Fine Clothes",
+    "shop": "clothes"
+   }
+  },
+  {
+   "osm_id": "node/7964730168",
+   "lat": 43.54023,
+   "lon": -80.55322,
+   "tags": {
+    "addr:housenumber": "1430",
+    "addr:street": "King Street North",
+    "amenity": "events_venue",
+    "name": "Cellar 52",
+    "website": "https://www.cellar52.ca/"
+   }
+  },
+  {
+   "osm_id": "node/11438751048",
+   "lat": 43.53934,
+   "lon": -80.55338,
+   "tags": {
+    "addr:housenumber": "1406",
+    "addr:street": "King Street North",
+    "amenity": "cafe",
+    "name": "The Shed: A Caf\u00e9 by LenJo Bakes"
+   }
+  },
+  {
+   "osm_id": "node/13995513735",
+   "lat": 43.5384,
+   "lon": -80.54861,
+   "tags": {
+    "amenity": "bench",
+    "name": "Bench"
+   }
+  },
+  {
+   "osm_id": "node/14141112901",
+   "lat": 43.53824,
+   "lon": -80.55638,
+   "tags": {
+    "addr:housenumber": "46",
+    "addr:street": "Isabella Street",
+    "name": "Artefacts",
+    "shop": "antiques",
+    "website": "http://artefacts.ca"
+   }
+  },
+  {
+   "osm_id": "node/14190474640",
+   "lat": 43.53994,
+   "lon": -80.55192,
+   "tags": {
+    "leisure": "fitness_centre",
+    "name": "CW"
+   }
+  },
+  {
+   "osm_id": "way/40735601",
+   "lat": 43.54298,
+   "lon": -80.55145,
+   "tags": {
+    "leisure": "park",
+    "name": "Snider Park"
+   }
+  },
+  {
+   "osm_id": "way/377564735",
+   "lat": 43.54306,
+   "lon": -80.54763,
+   "tags": {
+    "addr:housenumber": "3011",
+    "addr:street": "Sawmill Road",
+    "name": "Picard's Peanuts",
+    "opening_hours": "Mo-Sa 09:00-17:00; Su 11:00-17:00; easter off",
+    "shop": "confectionery",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "osm_id": "way/377569075",
+   "lat": 43.54299,
+   "lon": -80.54989,
+   "tags": {
+    "addr:housenumber": "31",
+    "addr:street": "Parkside Drive",
+    "amenity": "public_building",
+    "name": "St. Jacobs Community Centre"
+   }
+  },
+  {
+   "osm_id": "way/501514550",
+   "lat": 43.54548,
+   "lon": -80.55646,
+   "tags": {
+    "addr:housenumber": "48",
+    "addr:street": "Hawkesville Road",
+    "amenity": "place_of_worship",
+    "name": "Calvary United Church",
+    "website": "https://calvaryunited.com/"
+   }
+  },
+  {
+   "osm_id": "way/710582012",
+   "lat": 43.53717,
+   "lon": -80.55582,
+   "tags": {
+    "addr:housenumber": "72",
+    "addr:street": "Queensway Drive",
+    "amenity": "school",
+    "name": "St. Jacobs Public School",
+    "website": "http://stj.wrdsb.on.ca/"
+   }
+  },
+  {
+   "osm_id": "way/783385962",
+   "lat": 43.54084,
+   "lon": -80.54903,
+   "tags": {
+    "addr:housenumber": "54",
+    "addr:street": "Eby Street",
+    "amenity": "social_facility",
+    "name": "Derbecker's Heritage House"
+   }
+  },
+  {
+   "osm_id": "way/1061268819",
+   "lat": 43.53988,
+   "lon": -80.5531,
+   "tags": {
+    "addr:housenumber": "1420",
+    "addr:street": "King Street North",
+    "name": "Home Hardware",
+    "opening_hours": "Mo,Tu,Th 08:00-18:00; We,Fr 07:00-18:00; Sa 08:00-17:00; Su 12:00-17:00",
+    "shop": "hardware",
+    "website": "https://www.homehardware.ca/en/store/15788"
+   }
+  },
+  {
+   "osm_id": "way/1232964080",
+   "lat": 43.53187,
+   "lon": -80.55536,
+   "tags": {
+    "addr:housenumber": "1229",
+    "addr:street": "King Street North",
+    "amenity": "cafe",
+    "name": "Tim Hortons",
+    "website": "https://www.timhortons.com/"
+   }
+  },
+  {
+   "osm_id": "way/1326378090",
+   "lat": 43.54267,
+   "lon": -80.551,
+   "tags": {
+    "leisure": "pitch",
+    "name": "St. Jacobs Tennis Court"
+   }
+  },
+  {
+   "osm_id": "way/1450318023",
+   "lat": 43.54227,
+   "lon": -80.55342,
+   "tags": {
+    "leisure": "park",
+    "name": "Snider Memorial Park"
+   }
+  },
+  {
+   "osm_id": "way/1548714822",
+   "lat": 43.54882,
+   "lon": -80.55294,
+   "tags": {
+    "leisure": "park",
+    "name": "Optimist Park"
+   }
+  }
+ ]
+}

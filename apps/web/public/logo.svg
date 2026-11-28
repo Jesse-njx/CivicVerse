@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CivicVerse">
+  <title>CivicVerse (original mark)</title>
+  <rect width="64" height="64" rx="16" fill="#164E45"/>
+  <path d="M46 20.5A17 17 0 1 0 46 43.5" fill="none" stroke="#F7F6F0" stroke-width="5" stroke-linecap="round"/>
+  <path d="M41 25.5A10 10 0 1 0 41 38.5" fill="none" stroke="#F2B36B" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M36.5 29.5A4.6 4.6 0 1 0 36.5 34.5" fill="none" stroke="#7FC4DC" stroke-width="2" stroke-linecap="round"/>
+  <path d="M48 12l3.5 6h-7z" fill="#F2B36B"/>
+</svg>

@@ -1,0 +1,192 @@
+[
+ {
+  "key": "woolwich-report-it",
+  "url": "https://www.woolwich.ca/learn-about/report-it/",
+  "title": "Report It | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:29+00:00",
+  "checksum": "sha256:1797f266bd7c08878ecd0c660c144a94ea482ad5ca5ef4d8c33b49a9b00eb000",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-roads",
+  "url": "https://www.woolwich.ca/learn-about/roads-and-sidewalks/",
+  "title": "Roads and Sidewalks | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:29+00:00",
+  "checksum": "sha256:e551c05fba06b4410abd70b2db8d84eba2251d0a9a7014b6c90e0a76de879fb1",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-waste",
+  "url": "https://www.woolwich.ca/build-invest/home-owners/garbage-recycling-and-waste/",
+  "title": "Garbage, Recycling and Waste | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:32+00:00",
+  "checksum": "sha256:1fee7bef19dce82ede5f429b977fe774b48b3e768d10c9b1cce8d537c9131735",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-libraries",
+  "url": "https://www.woolwich.ca/explore-play/libraries/",
+  "title": "Libraries | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:32+00:00",
+  "checksum": "sha256:f04ab8136d628005abef7b6a62542bb22971ee25f11713ccf2144b49702aa69c",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-landmarks",
+  "url": "https://www.woolwich.ca/learn-about/communities-and-landmarks/",
+  "title": "Communities and Landmarks | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:32+00:00",
+  "checksum": "sha256:310c265297893f9a917e80bcf33dabf4a007aadc5907aa97a3dc6e2fe7e298f9",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-visitor-info",
+  "url": "https://www.woolwich.ca/explore-play/visitor-information-centres/",
+  "title": "Visitor Information Centres | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:33+00:00",
+  "checksum": "sha256:11c3c9769f7b601f00c6708f4730e5ba4cd367aac8e63b1fc56272e981d29893",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-accessibility",
+  "url": "https://www.woolwich.ca/learn-about/accessibility/",
+  "title": "Accessibility | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:33+00:00",
+  "checksum": "sha256:866ecf44664f43ba2532ad2bbb983ab0b935e4d982d8c591e514aa1fd4471661",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-contacts",
+  "url": "https://www.woolwich.ca/contacts-directory/",
+  "title": "Contacts Directory | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:33+00:00",
+  "checksum": "sha256:c617d33818dd5c870ed3e645a946e94a2bd3765c1d2321135904b79e73f4c049",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-parks",
+  "url": "https://www.woolwich.ca/explore-play/recreation-programs/parks-and-trails/",
+  "title": "Parks and Trails | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:34+00:00",
+  "checksum": "sha256:d188e44f9d944c903f3cced533627bbd81716b550a6ba0aad30e3c78cdda01c9",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-building",
+  "url": "https://www.woolwich.ca/build-invest/building-construction/",
+  "title": "Building & Construction | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:34+00:00",
+  "checksum": "sha256:3c899ff1806b70318ae3cec7fa691aa499e3915391ab82777126875b8bc3cbec",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-bylaw",
+  "url": "https://www.woolwich.ca/learn-about/by-law-enforcement/",
+  "title": "By-law Enforcement | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:36+00:00",
+  "checksum": "sha256:5b06234e0103b8e9d98867b62ef311006e7290d72b5fff53c0a45162d60647ca",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-dog-tags",
+  "url": "https://www.woolwich.ca/pay-buy/dog-tag-licensing/",
+  "title": "Dog Tag Licensing | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:36+00:00",
+  "checksum": "sha256:28c56c444c5ffda2a4cb554f372de9cea0b9c4d75f2782eb628e2777ca09f6c7",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-fire",
+  "url": "https://www.woolwich.ca/learn-about/fire-services-and-emergency-management/",
+  "title": "Fire Services and Emergency Management | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:37+00:00",
+  "checksum": "sha256:965dea94ea1c1c380ecb220715d154dd2391f7b9d1404b9f9284b10438f81199",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-transport",
+  "url": "https://www.woolwich.ca/explore-play/transportation-and-getting-here/",
+  "title": "Transportation and Getting Here | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:37+00:00",
+  "checksum": "sha256:131291ffad4ae1125b3e4fd1cac4b6530b336b84b0b4591c9615319ebe7b6dca",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-parking-ban",
+  "url": "https://www.woolwich.ca/news/posts/winter-parking-ban-december-1-to-march-31/",
+  "title": "Winter Parking Ban - December 1 to March 31 | Township of Woolwich",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:20:35+00:00",
+  "checksum": "sha256:72a9aebb5172e370947f8c92e5c0acd55847a3be69769f13bbef81c8c41ee364",
+  "verification_status": "verified"
+ },
+ {
+  "key": "row-waste",
+  "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/",
+  "title": "Garbage and Organics | Region of Waterloo",
+  "publisher": "Region of Waterloo",
+  "license": "Public web page - linked and briefly summarised with attribution; not republished",
+  "retrieved_at": "2026-11-28T06:24:35+00:00",
+  "checksum": "sha256:cdd27875024cd4ee547e9650d402457569e6b552f4fe5fc555347b94ae5b7078",
+  "verification_status": "verified"
+ },
+ {
+  "key": "woolwich-home",
+  "url": "https://www.woolwich.ca/",
+  "title": "Township of Woolwich home page (community events listing)",
+  "publisher": "Township of Woolwich",
+  "license": "Public web page - linked with attribution",
+  "retrieved_at": "2026-11-28T06:20:10+00:00",
+  "checksum": null,
+  "verification_status": "verified"
+ },
+ {
+  "key": "osm",
+  "url": "https://www.openstreetmap.org/",
+  "title": "OpenStreetMap extract (Overpass API) for St. Jacobs",
+  "publisher": "OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "retrieved_at": "2026-11-28T06:20:21+00:00",
+  "checksum": null,
+  "verification_status": "community_data"
+ },
+ {
+  "key": "sample",
+  "url": null,
+  "title": "CivicVerse sample content (fictional)",
+  "publisher": "CivicVerse demo",
+  "license": "CC0 - fictional demo content",
+  "retrieved_at": "2026-11-28T06:30:00+00:00",
+  "checksum": null,
+  "verification_status": "sample"
+ }
+]

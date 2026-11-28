@@ -1,0 +1,7 @@
+{
+  "items": [
+    {"external_id": "winter-parking-ban-2026", "title": "Winter parking ban: December 1 to March 31", "body": "Parking is prohibited on Township roads from 4:00 a.m. to 9:00 a.m. between December 1 and March 31 to allow snow clearing, sanding and salting. Enforcement is not weather-dependent. The Region of Waterloo also prohibits overnight parking on Regional roads from 2:30 a.m. to 6:00 a.m.", "severity": "info", "starts_at": "2026-12-01T00:00", "expires_at": "2027-03-31T23:59", "status": "published", "source": "woolwich-parking-ban"},
+    {"external_id": "sample-front-street-work", "title": "Sample notice: lane restriction on Front Street", "body": "Fictional demo content. Not a real road closure. Shows how a published advisory appears in Today in Town.", "severity": "advisory", "starts_at": "2026-11-23T07:00", "expires_at": "2026-12-11T17:00", "status": "published", "source": "sample"},
+    {"external_id": "sample-draft-internal", "title": "DRAFT: internal staffing note (unpublished)", "body": "Unpublished draft. Must never appear in public APIs, search or the concierge.", "severity": "info", "starts_at": null, "expires_at": null, "status": "draft", "source": "sample"}
+  ]
+}
