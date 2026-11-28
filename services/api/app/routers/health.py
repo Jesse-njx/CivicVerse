@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db, is_sqlite
 from ..models import Town
-from ..providers.ai import get_provider
+from ..providers.ai import get_provider, monitor_status
 
 router = APIRouter(tags=["health"])
 
@@ -40,10 +40,18 @@ def capabilities():
         "ai": {"mode": s.ai_mode, "available": p.available, "provider": p.name if p.available else None,
                "model": s.ai_model if p.available else None, "grounded_concierge": True,
                "interactive_timeout_seconds": s.ai_interactive_timeout_seconds,
-               "fallback_provider": {"configured": p.available and s.ai_fallback_configured,
-                                     "model": s.ai_fallback_model if p.available and s.ai_fallback_configured else None},
+               "fallback_provider": {"configured": p.available and (s.ai_fallback_configured or s.ai_backup_configured),
+                                     "model": (" then ".join(
+                                         m for m in (s.ai_fallback_model if s.ai_fallback_configured else None,
+                                                     s.ai_backup_model if s.ai_backup_configured else None) if m)
+                                         or None) if p.available else None},
+               "backup_model": {"configured": p.available and s.ai_backup_configured,
+                                "model": s.ai_backup_model if p.available and s.ai_backup_configured else None,
+                                "uses_primary_credentials": True},
+               "reasoning_effort": (s.ai_reasoning_effort or None) if p.available else None,
+               "endpoint_probe": monitor_status(),
                "fallback": "rule-based answers with citations",
-               "chain": "primary model -> fallback model (once) -> rule-based answer"},
+               "chain": "primary model -> fallback model(s), once each -> rule-based answer"},
         "vision": {"available": False, "reason": "The configured model is text-only; photos are not analysed. "
                                                  "Category suggestions come from the description (rules, optionally AI)."},
         "search": {"engine": "sqlite_fts5" if is_sqlite() else "token_match", "vector": False},

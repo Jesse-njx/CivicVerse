@@ -25,6 +25,9 @@ from ..config import get_settings
 log = logging.getLogger("civicverse.ai")
 
 
+TIMEOUT_COOLDOWN_S = 45.0
+
+
 class AIUnavailable(Exception):
     def __init__(self, reason: str, attempts: list[dict] | None = None):
         super().__init__(reason)
@@ -51,6 +54,7 @@ REASON_TEXT = {
     "rate_limited": "was rate-limited", "payment_required": "has no credit (HTTP 402)",
     "circuit_open": "is paused after repeated failures", "busy": "was busy", "bad_response": "sent an unreadable reply",
     "session_quota_exceeded": "quota for this session is used up", "not_configured": "is not configured",
+    "skipped_same_endpoint": "was skipped (same endpoint as the model that timed out)",
 }
 
 
@@ -83,7 +87,9 @@ class OpenAICompatibleProvider(AIProvider):
     available = True
 
     def __init__(self, base_url: str, api_key: str, model: str, *, timeout: float, max_tokens: int,
-                 max_concurrent: int, max_per_session: int, transport: httpx.BaseTransport | None = None):
+                 max_concurrent: int, max_per_session: int, transport: httpx.BaseTransport | None = None,
+                 reasoning_effort: str = ""):
+        self.reasoning_effort = reasoning_effort or ""
         self._payment_block_until = 0.0
         self.base_url = base_url.rstrip("/")
         self._key = api_key
@@ -129,6 +135,8 @@ class OpenAICompatibleProvider(AIProvider):
             body["tools"] = tools
             if tool_choice:
                 body["tool_choice"] = tool_choice
+        if self.reasoning_effort:
+            body["reasoning_effort"] = self.reasoning_effort
         headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
         attempt = 0
         t0 = time.monotonic()
@@ -142,6 +150,11 @@ class OpenAICompatibleProvider(AIProvider):
                         time.sleep(min(4.0, 0.5 * 2 ** attempt) + random.random() * 0.3)
                         continue
                     self._fail()
+                    if isinstance(exc, httpx.TimeoutException):
+                        # a stalled endpoint stays stalled for a while: use the next tier at once instead of making
+                        # every request wait out the full timeout
+                        with self._lock:
+                            self._open_until = time.monotonic() + TIMEOUT_COOLDOWN_S
                     raise AIUnavailable("timeout" if isinstance(exc, httpx.TimeoutException) else "network") from exc
                 if r.status_code == 429 or r.status_code >= 500:
                     if attempt <= retries:
@@ -156,6 +169,12 @@ class OpenAICompatibleProvider(AIProvider):
                         self._payment_block_until = time.monotonic() + 600
                         self.usage.failures += 1
                     raise AIUnavailable("payment_required")
+                if r.status_code in (400, 422) and "reasoning_effort" in body:
+                    # this provider does not accept the parameter: drop it for good and retry at once
+                    body.pop("reasoning_effort")
+                    self.reasoning_effort = ""
+                    attempt -= 1
+                    continue
                 if r.status_code >= 400:
                     self._fail()
                     raise AIUnavailable(f"http_{r.status_code}")
@@ -201,22 +220,32 @@ class OpenAICompatibleProvider(AIProvider):
 
 
 class ChainProvider(AIProvider):
-    """Primary provider, then (once) a fallback provider on timeout / 5xx / 429 / 402 / connection errors.
-    Callers fall back to deterministic rules when this raises. Interactive calls get a short timeout, no retries."""
+    """Primary provider, then each fallback once, in order (the separate fallback provider, then the backup model on
+    the primary key), on timeout / 5xx / 429 / 402 / connection errors. Callers fall back to deterministic rules
+    when this raises. Interactive calls get a short timeout, no retries."""
 
     name = "openai_compatible"
     available = True
 
     def __init__(self, primary: OpenAICompatibleProvider, fallback: OpenAICompatibleProvider | None,
-                 interactive_timeout: float):
+                 interactive_timeout: float, backup: OpenAICompatibleProvider | None = None):
         self.primary = primary
         self.fallback = fallback
+        self.backup = backup
+        self.fallbacks = [p for p in (fallback, backup) if p is not None]
         self.interactive_timeout = interactive_timeout
         self.usage = primary.usage  # metrics endpoint reads this
 
     @property
     def model(self) -> str:
         return self.primary.model
+
+    def _pause_endpoint(self, stalled_provider) -> None:
+        """Pause every model behind the endpoint and key that just timed out, not only the one that was called."""
+        ep = (stalled_provider.base_url, stalled_provider._key)
+        for q in [self.primary, *self.fallbacks]:
+            if (q.base_url, q._key) == ep:
+                q._open_until = max(q._open_until, time.monotonic() + TIMEOUT_COOLDOWN_S)
 
     def generate(self, messages, *, tools=None, tool_choice=None, session_key=None, max_tokens=None, retries=0,
                  timeout=None) -> AIResult:
@@ -229,17 +258,110 @@ class ChainProvider(AIProvider):
             return res
         except AIUnavailable as exc:
             attempts.append({"role": "primary", "requested_model": self.primary.model, "error": exc.reason})
-            if self.fallback is None or exc.reason not in FALLBACK_REASONS:
+            if not self.fallbacks or exc.reason not in FALLBACK_REASONS:
                 raise AIUnavailable(exc.reason, attempts) from exc
+        last = attempts[-1]["error"]
+        stalled = {(self.primary.base_url, self.primary._key)} if last == "timeout" else set()
+        if last == "timeout":
+            self._pause_endpoint(self.primary)
+        for fb in self.fallbacks:
+            if (fb.base_url, fb._key) in stalled:
+                # same endpoint and key as a provider that just timed out: it stalls with it, so do not wait again
+                attempts.append({"role": "fallback", "requested_model": fb.model, "error": "skipped_same_endpoint"})
+                continue
+            try:
+                res = fb.generate(messages, tools=tools, tool_choice=tool_choice, session_key=session_key,
+                                  max_tokens=max_tokens, retries=0, timeout=t)
+            except AIUnavailable as exc:
+                attempts.append({"role": "fallback", "requested_model": fb.model, "error": exc.reason})
+                last = exc.reason
+                if exc.reason == "timeout":
+                    stalled.add((fb.base_url, fb._key))
+                    self._pause_endpoint(fb)
+                continue
+            res.role = "fallback"
+            res.attempts = attempts
+            return res
+        raise AIUnavailable(last, attempts)
+
+
+class EndpointMonitor(threading.Thread):
+    """Background health probe for the primary endpoint.
+
+    The upstream sometimes stalls for a minute or two for every model behind one key. Without this, the first user
+    request during a stall waits out the whole timeout before the rule fallback answers. The probe sends a tiny request
+    every `interval` seconds; if it does not answer within `probe_timeout`, every provider on that endpoint is paused,
+    so user requests are answered by the next tier at once. A probe that answers lifts the pause."""
+
+    def __init__(self, providers: list[OpenAICompatibleProvider], interval: float, probe_timeout: float = 5.0):
+        super().__init__(daemon=True, name="ai-endpoint-monitor")
+        self.target = providers[0]
+        self.group = [q for q in providers if (q.base_url, q._key) == (self.target.base_url, self.target._key)]
+        self.interval, self.probe_timeout = interval, probe_timeout
+        self.stop_event = threading.Event()
+        self.paused_by_probe = False
+        self.last: dict = {"ok": None, "latency_ms": None, "checked_at": None}
+
+    def probe_once(self) -> bool:
+        p = self.target
+        body = {"model": p.model, "messages": [{"role": "user", "content": "ok"}], "max_tokens": 1, "temperature": 0}
+        if p.reasoning_effort:
+            body["reasoning_effort"] = p.reasoning_effort
+        t0 = time.monotonic()
         try:
-            res = self.fallback.generate(messages, tools=tools, tool_choice=tool_choice, session_key=session_key,
-                                         max_tokens=max_tokens, retries=0, timeout=t)
-        except AIUnavailable as exc:
-            attempts.append({"role": "fallback", "requested_model": self.fallback.model, "error": exc.reason})
-            raise AIUnavailable(exc.reason, attempts) from exc
-        res.role = "fallback"
-        res.attempts = attempts
-        return res
+            with httpx.Client(timeout=self.probe_timeout, transport=p._transport) as client:
+                r = client.post(f"{p.base_url}/chat/completions", json=body,
+                                headers={"Authorization": f"Bearer {p._key}"})
+            ok = r.status_code < 500 and r.status_code != 429
+        except httpx.HTTPError:
+            ok = False
+        with p._lock:
+            if ok and self.paused_by_probe:
+                for q in self.group:
+                    q._open_until = 0.0
+                    q._consecutive_failures = 0
+            elif not ok:
+                until = time.monotonic() + self.interval + self.probe_timeout + 5
+                for q in self.group:
+                    q._open_until = max(q._open_until, until)
+            self.paused_by_probe = not ok
+        self.last = {"ok": ok, "latency_ms": int((time.monotonic() - t0) * 1000), "checked_at": time.time()}
+        if not ok:
+            log.info("ai endpoint probe failed; endpoint paused until the next good probe")
+        return ok
+
+    def run(self) -> None:
+        while not self.stop_event.is_set():
+            try:
+                self.probe_once()
+            except Exception:  # noqa: BLE001 - the monitor must never take the app down
+                log.exception("ai endpoint probe crashed")
+            self.stop_event.wait(self.interval)
+
+
+_monitor: EndpointMonitor | None = None
+
+
+def start_monitor() -> EndpointMonitor | None:
+    """Start the probe if a live primary provider is configured. Safe to call more than once."""
+    global _monitor
+    s = get_settings()
+    p = get_provider()
+    if _monitor is None and s.ai_health_probe_seconds > 0 and isinstance(p, ChainProvider):
+        _monitor = EndpointMonitor([p.primary, *p.fallbacks], s.ai_health_probe_seconds)
+        _monitor.start()
+    return _monitor
+
+
+def stop_monitor() -> None:
+    global _monitor
+    if _monitor is not None:
+        _monitor.stop_event.set()
+        _monitor = None
+
+
+def monitor_status() -> dict | None:
+    return dict(_monitor.last) if _monitor is not None else None
 
 
 def describe_attempts(attempts: list[dict]) -> str:
@@ -258,10 +380,15 @@ def get_provider() -> AIProvider:
         if s.ai_configured:
             common = dict(timeout=s.ai_timeout_seconds, max_tokens=s.ai_max_tokens,
                           max_concurrent=s.ai_max_concurrent, max_per_session=s.ai_max_requests_per_session)
-            primary = OpenAICompatibleProvider(s.ai_base_url, s.ai_api_key, s.ai_model, **common)
+            primary = OpenAICompatibleProvider(s.ai_base_url, s.ai_api_key, s.ai_model, **common,
+                                               reasoning_effort=s.ai_reasoning_effort)
             fallback = (OpenAICompatibleProvider(s.ai_fallback_base_url, s.ai_fallback_api_key, s.ai_fallback_model,
-                                                 **common) if s.ai_fallback_configured else None)
-            _provider = ChainProvider(primary, fallback, s.ai_interactive_timeout_seconds)
+                                                 **common, reasoning_effort=s.ai_fallback_reasoning_effort)
+                        if s.ai_fallback_configured else None)
+            backup = (OpenAICompatibleProvider(s.ai_base_url, s.ai_api_key, s.ai_backup_model, **common,
+                                               reasoning_effort=s.ai_reasoning_effort)
+                      if s.ai_backup_configured else None)
+            _provider = ChainProvider(primary, fallback, s.ai_interactive_timeout_seconds, backup=backup)
         else:
             _provider = DisabledProvider()
     return _provider

@@ -135,9 +135,10 @@ SYSTEM = (
     "If the sources do not contain the answer, say you don't know and suggest contacting the Township. "
     "Never invent hours, dates, phone numbers or events. Records marked SAMPLE are fictional demo content: say so. "
     "Do not make medical, safety or disaster-risk judgements. Optionally propose ONE action: highlight_place "
-    "{place_ids:[...]} (place record ids or event venue ids), draft_issue {category, description} (only prefills a "
-    "form; the resident must review and submit), filter_events {range: today|weekend|upcoming}, switch_language "
+    "{place_ids:[...]} (place record ids or event venue ids), draft_issue {category, description} (category is one "
+    "of: " + ", ".join(CATEGORIES) + "; only prefills a form; the resident must review and submit), filter_events {range: today|weekend|upcoming}, switch_language "
     "{locale: en|fr}, search_services {query}, search_events {query}, find_places {category}. "
+    "Keep the answer short: at most 3 sentences, or one short line per item for a list (at most 6 lines). "
     "Always reply by calling the respond tool once."
 )
 
@@ -163,6 +164,9 @@ def _validate_action(db: Session, town: Town, action, retrieved: dict[str, dict]
     if tool == "draft_issue":
         cat = args.get("category")
         desc = str(args.get("description") or "")[:500]
+        if cat not in CATEGORIES or cat == "other":
+            # the keyword rules know the local categories; use them when the model did not pick one
+            cat = classify_rules(desc)["suggested_category"] if desc else "other"
         return {"tool": tool, "args": {"category": cat if cat in CATEGORIES else "other", "description": desc},
                 "label": "Start a report (you review and submit)"}
     if tool == "filter_events":

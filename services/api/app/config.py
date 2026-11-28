@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     ai_fallback_base_url: str = Field(default="", alias="AI_FALLBACK_BASE_URL")
     ai_fallback_api_key: str = Field(default="", alias="AI_FALLBACK_API_KEY", repr=False)
     ai_fallback_model: str = Field(default="", alias="AI_FALLBACK_MODEL")
+    # Backup model on the PRIMARY base URL and key, tried last (reported as "fallback"). Keeps failover working when
+    # the separate fallback provider has no credit or is down.
+    ai_backup_model: str = Field(default="", alias="AI_BACKUP_MODEL")
+    # Sent as reasoning_effort to the primary provider ("" = omit); dropped automatically if the provider rejects it.
+    ai_reasoning_effort: str = Field(default="low", alias="AI_REASONING_EFFORT")
+    ai_fallback_reasoning_effort: str = Field(default="", alias="AI_FALLBACK_REASONING_EFFORT")
+    # Seconds between background health probes of the primary endpoint (0 = off). See providers.ai.EndpointMonitor.
+    ai_health_probe_seconds: float = Field(default=20.0, alias="AI_HEALTH_PROBE_SECONDS")
 
     # Upload limits
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, alias="MAX_UPLOAD_BYTES")
@@ -63,6 +71,10 @@ class Settings(BaseSettings):
     @property
     def ai_configured(self) -> bool:
         return self.ai_mode == "live" and bool(self.ai_base_url and self.ai_api_key and self.ai_model)
+
+    @property
+    def ai_backup_configured(self) -> bool:
+        return self.ai_configured and bool(self.ai_backup_model) and self.ai_backup_model != self.ai_model
 
     @property
     def ai_fallback_configured(self) -> bool:

@@ -51,7 +51,11 @@ async def lifespan(app: FastAPI):
         executor.fail_orphans()
     except Exception:  # noqa: BLE001, S110 - db may not be migrated yet in some test setups
         pass
+    from .providers.ai import start_monitor, stop_monitor
+
+    start_monitor()
     yield
+    stop_monitor()
 
 
 def create_app() -> FastAPI:

@@ -96,6 +96,8 @@ Audited on 2026-11-28: 61 backend tests, 12 unit tests, 3 Playwright tests pass 
 | Weather is live and labelled "now" | "The demo calendar is frozen on a Friday. The weather is not, so it says now, with its time and source." | The Today strip |
 | Council report | "The same records, as the page a councillor would actually read. Generating it leaves an audit entry." | Print or download |
 | Phone reporting with the camera | "Take a photo, drop a pin, one sentence." | The wizard at phone width |
+| Stall handling | "We measured our model provider stalling for a minute at a time. So the server checks it every twenty seconds. If it is not answering, your request goes straight to the rules and the label says so. You do not watch a spinner." | The Answered by bar |
+| Reasoning turned down | "Picking a tool is not a reasoning task. We turned the model's hidden reasoning down: the median reply went from 2.8 seconds to 0.8, with the same tool picked in every test case." | Only if a judge asks about speed |
 
 New demo path: Start live demo, Sign in both sides, then follow the strip. The private-window setup is no longer needed.
 
