@@ -18,10 +18,13 @@ services:
       DATABASE_URL: postgresql+psycopg://civicverse:civicverse@db:5432/civicverse
       PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:-http://localhost:5175}
     depends_on: { db: { condition: service_healthy } }
-    ports: ["8103:8103"]
+    ports: ["${API_BIND:-127.0.0.1:8103}:8103"]
   web:
-    build: { context: .., dockerfile: infra/web.Dockerfile }
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+      args: { VITE_BASE_PATH: "${VITE_BASE_PATH:-/}" }
     environment:
       CIVICVERSE_API: http://api:8103
     depends_on: [api]
-    ports: ["5175:5175"]
+    ports: ["${WEB_BIND:-5175}:5175"]  # WEB_BIND=0.0.0.0:31863 to publish on another address/port

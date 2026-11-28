@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { BASE } from "./lib/basePath";
 import { ApiError } from "./lib/api";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
@@ -59,7 +60,7 @@ export default function App() {
   return (
     <ErrorBoundary>
     <QueryClientProvider client={qc}>
-      <BrowserRouter>
+      <BrowserRouter basename={BASE || undefined}>
         <Routes>
           <Route path="live-demo" element={<LiveDemo />} />
           <Route element={<Layout />}>

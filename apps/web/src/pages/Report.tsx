@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { withBase } from "../lib/basePath";
 import { Link, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -206,7 +207,7 @@ export default function Report() {
         <Notice tone="demo">Demo portal - not sent to municipal authorities. To report this for real, use the Township's Report It page.</Notice>
         <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
           <Link to={`/requests/${r.id}`} className="rounded-full bg-forest px-6 py-3 font-semibold text-white">Track this request</Link>
-          <button type="button" className="rounded-full border border-line px-6 py-3 font-semibold" onClick={() => window.location.assign("/report")}>Report another</button>
+          <button type="button" className="rounded-full border border-line px-6 py-3 font-semibold" onClick={() => window.location.assign(withBase("/report"))}>Report another</button>
         </div>
       </div>
     );

@@ -1,5 +1,7 @@
 # CivicVerse
 
+**Live demo:** https://csclub.uwaterloo.ca/~j49ni/civicverse/ (pick a sample role: Resident, Staff or Admin; no password).
+
 A demo community portal for **St. Jacobs**, a community within the Township of Woolwich (Region of Waterloo, Ontario).
 Residents explore a map of places, services and events, ask a grounded assistant, and report non-emergency problems.
 Staff work those tickets in a console, and the resident's page updates live.
@@ -150,3 +152,9 @@ Playwright uses its bundled Chromium if installed, otherwise the local Google Ch
   Explore extrudes the bundled OSM footprints; events are not pinned on the Explore map (they are on the Events page map).
 - Weather is the only live external feed. Its observation time is real "now", while events use the fixed demo date.
 - French covers the interface only; official service text stays in English.
+
+## Serving under a path prefix
+
+The live demo runs behind a reverse proxy at a path prefix (`/~user/app/`). Build the web app with
+`VITE_BASE_PATH=/~user/app/` and serve it with `vite preview`: assets, routes and API calls then carry the prefix
+(`apps/web/src/lib/basePath.ts`). With the default `/` nothing changes.

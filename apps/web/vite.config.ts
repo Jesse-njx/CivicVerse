@@ -4,6 +4,16 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 const API = process.env.CIVICVERSE_API ?? "http://127.0.0.1:8103";
+// VITE_BASE_PATH=/~user/app/ builds the app for a path prefix (see src/lib/basePath.ts). `vite preview` then serves
+// it under that prefix, so the proxy has to accept the API under the prefix too.
+const BASE = process.env.VITE_BASE_PATH || "/";
+const PREFIX = BASE.replace(/\/$/, "");
+const previewProxy = Object.fromEntries(
+  ["/api", "/healthz", "/readyz"].flatMap((p) => [
+    [p, { target: API }],
+    ...(PREFIX ? [[PREFIX + p, { target: API, rewrite: (path: string) => path.slice(PREFIX.length) }]] : []),
+  ]),
+);
 
 // Content-Security-Policy for the web app. MapLibre needs blob: workers and (optionally) OpenFreeMap tiles,
 // sprites and glyphs; React/MapLibre set inline styles. Dev mode additionally needs Vite's inline
@@ -37,6 +47,7 @@ const securityHeaders = (dev: boolean) => ({
 });
 
 export default defineConfig({
+  base: BASE,
   plugins: [react(), tailwindcss()],
   server: {
     port: 5175,
@@ -55,7 +66,7 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: true,
     headers: securityHeaders(false),
-    proxy: { "/api": { target: API }, "/healthz": { target: API }, "/readyz": { target: API } },
+    proxy: previewProxy,
   },
   build: {
     chunkSizeWarningLimit: 1200,

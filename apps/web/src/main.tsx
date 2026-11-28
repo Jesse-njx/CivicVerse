@@ -1,3 +1,4 @@
+import "./lib/basePath"; // first: patches URL handling when served under a path prefix
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
