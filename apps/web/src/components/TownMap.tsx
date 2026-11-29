@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { Map as MLMap, Marker, StyleSpecification, ExpressionSpecification } from "maplibre-gl";
+import type { Map as MLMap, Marker, StyleSpecification, ExpressionSpecification, GeoJSONSource } from "maplibre-gl";
 import { TOWN, type Place } from "../lib/api";
 import { useUI } from "../state/ui";
+import { STATUS_HEX } from "./ui";
 
 /**
  * MapLibre wrapper.
@@ -58,9 +59,12 @@ const ICONS: Record<string, string> = {
   transit: svg('<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 11h14M8 20l-2 2M16 20l2 2M9 16v4M15 16v4"/>'),
   event: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
 };
-const STATUS_COLOR: Record<string, string> = {
-  submitted: "#F2B36B", acknowledged: "#E8D36A", assigned: "#3FD0E0", in_progress: "#2189B0", resolved: "#5BC08A", closed: "#7C8B96",
+const STATUS_COLOR = STATUS_HEX;
+/** Marker colours by category (same as the .cv-marker CSS); clusters take the colour of their dominant category. */
+const CAT_COLOR: Record<string, string> = {
+  community: "#12927F", library: "#2C9CC8", parks: "#3E7D3A", food_shops: "#B9772C", public_services: "#3E5B76", transit: "#6B4E9B", accessibility: "#12927F",
 };
+const CLUSTER_CATS = Object.keys(CAT_COLOR);
 
 let geoCache: Promise<GeoJSON.FeatureCollection> | null = null;
 function loadTownGeo() {
@@ -129,7 +133,9 @@ export default function TownMap(props: Props) {
   const [status, setStatus] = useState<"loading" | "ready" | "nowebgl" | "error">("loading");
   const [usedBasemap, setUsedBasemap] = useState<"local" | "osm">(basemap);
   const reduceMotion = useUI((s) => s.reduceMotion);
-  const dark = variant === "admin";
+  // One design language: every map uses the dark instrument style.
+  const dark = true;
+  const syncRef = useRef<(() => void) | null>(null);
   const geoRef = useRef<GeoJSON.FeatureCollection | null>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -270,6 +276,7 @@ export default function TownMap(props: Props) {
         btn.classList.toggle("is-dim", hl.size > 0 && !hl.has(id));
         btn.setAttribute("aria-pressed", String(props.selectedId === id));
       });
+      syncRef.current?.();
       if (hl.size > 0) {
         const pts = [...hl].map((id) => want.get(id)?.location).filter(Boolean) as { lat: number; lon: number }[];
         if (pts.length === 1) map.flyTo({ center: [pts[0].lon, pts[0].lat], zoom: 16.5, duration: reduceMotion ? 0 : 1400 });
@@ -284,6 +291,99 @@ export default function TownMap(props: Props) {
       alive = false;
     };
   }, [props.places, props.highlightIds, props.selectedId, props.showLabels, status, reduceMotion]);
+
+  // Explore: cluster pins (MapLibre clustered GeoJSON source). Clusters are HTML badges with a count, coloured by
+  // their dominant category; clicking one zooms to where it splits. Unclustered places keep their HTML marker buttons.
+  const clusterOn = variant === "explore" && !(props.highlightIds?.length);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready") return;
+    let alive = true;
+    const clusterMarkers = new Map<number, Marker>();
+    let ml: typeof import("maplibre-gl") | null = null;
+    const data: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: (props.places ?? []).filter((p) => p.location).map((p) => ({
+        type: "Feature", properties: { id: p.id, category: p.category },
+        geometry: { type: "Point", coordinates: [p.location!.lon, p.location!.lat] },
+      })),
+    };
+    const ensure = () => {
+      const src = map.getSource("places") as GeoJSONSource | undefined;
+      if (src) { src.setData(data); return; }
+      if (!map.isStyleLoaded()) return;
+      map.addSource("places", {
+        type: "geojson", data, cluster: true, clusterRadius: 56, clusterMaxZoom: 16,
+        clusterProperties: Object.fromEntries(CLUSTER_CATS.map((c) => [c, ["+", ["case", ["==", ["get", "category"], c], 1, 0]]])),
+      });
+      // Invisible layer so the source's tiles are loaded and can be queried.
+      map.addLayer({ id: "places-q", type: "circle", source: "places", paint: { "circle-radius": 1, "circle-opacity": 0 } });
+    };
+    const clearClusters = () => { clusterMarkers.forEach((m) => m.remove()); clusterMarkers.clear(); };
+    const showAll = () => markers.current.forEach((m, id) => { if (!id.startsWith("issue:")) m.getElement().style.display = ""; });
+    const sync = () => {
+      if (!alive || !ml) return;
+      if (!clusterOn) { clearClusters(); showAll(); return; }
+      if (!map.getSource("places")) ensure();
+      if (!map.getSource("places")) return;
+      const feats = map.querySourceFeatures("places");
+      if (feats.length === 0) return; // tiles not loaded yet: keep what is on screen
+      const singles = new Set<string>();
+      const clusters = new Map<number, GeoJSON.Feature<GeoJSON.Point>>();
+      for (const f of feats) {
+        const pr = f.properties as Record<string, unknown>;
+        if (pr.cluster) clusters.set(Number(pr.cluster_id), f as unknown as GeoJSON.Feature<GeoJSON.Point>);
+        else singles.add(String(pr.id));
+      }
+      const sel = propsRef.current.selectedId;
+      markers.current.forEach((m, id) => {
+        if (!id.startsWith("issue:")) m.getElement().style.display = singles.has(id) || id === sel ? "" : "none";
+      });
+      clusterMarkers.forEach((m, cid) => { if (!clusters.has(cid)) { m.remove(); clusterMarkers.delete(cid); } });
+      clusters.forEach((f, cid) => {
+        if (clusterMarkers.has(cid)) return;
+        const pr = f.properties as Record<string, number>;
+        const count = Number(pr.point_count);
+        const dominant = CLUSTER_CATS.reduce((best, c) => ((pr[c] ?? 0) > (pr[best] ?? 0) ? c : best), CLUSTER_CATS[0]);
+        const size = Math.round(34 + Math.min(26, Math.sqrt(count) * 4));
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "cv-cluster";
+        el.style.width = el.style.height = `${size}px`;
+        el.style.background = CAT_COLOR[dominant] ?? CAT_COLOR.community;
+        el.textContent = String(count);
+        el.setAttribute("aria-label", `${count} places here, mostly ${dominant.replace("_", " ")}. Zoom in.`);
+        const coords = f.geometry.coordinates as [number, number];
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          (map.getSource("places") as GeoJSONSource).getClusterExpansionZoom(cid)
+            .then((z) => map.easeTo({ center: coords, zoom: Math.min(19, z + 0.3), duration: reduceMotion ? 0 : 520 }))
+            .catch(() => undefined);
+        });
+        clusterMarkers.set(cid, new ml!.Marker({ element: el }).setLngLat(coords).addTo(map));
+      });
+    };
+    const onData = (e: { sourceId?: string; isSourceLoaded?: boolean }) => { if (e.sourceId === "places" && e.isSourceLoaded) sync(); };
+    const onStyle = () => { if (clusterOn && !map.getSource("places")) { ensure(); } };
+    import("maplibre-gl").then((m) => {
+      if (!alive) return;
+      ml = m;
+      if (clusterOn) ensure();
+      syncRef.current = sync;
+      sync();
+      map.on("moveend", sync);
+      map.on("sourcedata", onData);
+      map.on("styledata", onStyle);
+    });
+    return () => {
+      alive = false;
+      syncRef.current = null;
+      map.off("moveend", sync);
+      map.off("sourcedata", onData);
+      map.off("styledata", onStyle);
+      clearClusters();
+    };
+  }, [props.places, clusterOn, status, reduceMotion]);
 
   // fly to selected
   useEffect(() => {
@@ -355,7 +455,7 @@ export default function TownMap(props: Props) {
         return;
       }
       if (!pinMarker.current) {
-        pinMarker.current = new ml.Marker({ color: "#164E45", draggable: !!propsRef.current.onPin }).setLngLat([props.pin.lon, props.pin.lat]).addTo(map);
+        pinMarker.current = new ml.Marker({ color: "#3FD0E0", draggable: !!propsRef.current.onPin }).setLngLat([props.pin.lon, props.pin.lat]).addTo(map);
         pinMarker.current.on("dragend", () => {
           const ll = pinMarker.current!.getLngLat();
           propsRef.current.onPin?.({ lat: ll.lat, lon: ll.lng });
@@ -366,7 +466,7 @@ export default function TownMap(props: Props) {
 
   if (status === "nowebgl" || status === "error") {
     return (
-      <div className={`grid place-items-center bg-sand text-center p-6 ${className ?? ""}`} role="img" aria-label={ariaLabel}>
+      <div className={`map-grid grid place-items-center bg-night-2 text-center p-6 ${className ?? ""}`} role="img" aria-label={ariaLabel}>
         <div className="max-w-sm">
           <p className="font-semibold">Interactive map unavailable on this device</p>
           <p className="text-sm text-ink-muted mt-1">WebGL is not available. Every place on the map is also in the list view.</p>
@@ -378,12 +478,20 @@ export default function TownMap(props: Props) {
   return (
     <div className={`relative ${className ?? ""}`}>
       {/* Inline style: maplibre-gl.css sets .maplibregl-map{position:relative}, which beats layered Tailwind utilities. */}
-      <div ref={ref} style={{ position: "absolute", inset: 0 }} role="region" aria-label={ariaLabel} />
-      {status === "loading" && (
-        <div className="absolute inset-0 grid place-items-center bg-sand/60 text-sm text-ink-muted" aria-live="polite">Loading map…</div>
-      )}
+      <div ref={ref} className="map-canvas" style={{ position: "absolute", inset: 0, opacity: status === "ready" ? 1 : 0 }} role="region" aria-label={ariaLabel} />
+      {/* Poster shown instantly while WebGL and the town extract load, then cross-faded into the live map. */}
+      <div aria-hidden={status === "ready"} className="map-canvas pointer-events-none absolute inset-0 overflow-hidden bg-night-2"
+        style={{ opacity: status === "ready" ? 0 : 1 }}>
+        {variant === "hero" && <img src="/photos/st-jacobs-aerial-sm.webp" alt="" className="absolute inset-0 h-full w-full scale-105 object-cover opacity-35 blur-[2px]" />}
+        <div className="map-grid shimmer absolute inset-0 bg-gradient-to-b from-night/30 to-night/80" />
+        {status === "loading" && (
+          <p className="micro absolute bottom-4 left-4 flex items-center gap-2 text-cyan" role="status">
+            <span className="live-dot h-2 w-2 rounded-full bg-cyan" /> {variant === "hero" ? "Building the 3D town model" : "Loading map"}
+          </p>
+        )}
+      </div>
       {basemap === "osm" && usedBasemap === "local" && status === "ready" && (
-        <div className="absolute left-3 top-3 rounded-lg bg-paper/95 px-3 py-1.5 text-xs shadow">Online basemap unavailable - showing offline town map</div>
+        <div className="absolute left-3 top-3 rounded-lg border border-night-line bg-night-2/95 px-3 py-1.5 text-xs shadow">Online basemap unavailable - showing offline town map</div>
       )}
     </div>
   );

@@ -53,7 +53,8 @@ export function useAttention(enabled = true) {
     queryFn: ({ signal }) => api<{ items: AttentionItem[]; rules: { rule: string; text: string }[] }>(`/api/v1/admin/attention?town_id=${TOWN}`, { signal }) });
 }
 export function useTownSummary() {
-  return useQuery({ queryKey: ["town-summary"], staleTime: 15_000,
+  // Aggregate counts only. Signed-in tabs also refresh it on every live event; visitors re-read it every 20 s.
+  return useQuery({ queryKey: ["town-summary"], staleTime: 15_000, refetchInterval: 20_000,
     queryFn: ({ signal }) => api<TownSummary>(`/api/v1/towns/${TOWN}/summary`, { signal }) });
 }
 export function useWeather() {

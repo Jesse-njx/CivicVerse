@@ -28,9 +28,9 @@ export default function Businesses() {
       </PageHeader>
       <div className="mb-6"><Notice>{biz.data?.note ?? "Community-mapped data; details may be out of date."} Ranking: {biz.data?.ranking ?? "alphabetical"}.</Notice></div>
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={!cat} onClick={() => setCat(null)} className={clsx("rounded-full border px-4 py-2 font-semibold", !cat ? "border-forest bg-forest text-white" : "border-line bg-paper")}>All</button>
+        <button type="button" aria-pressed={!cat} onClick={() => setCat(null)} className={clsx("rounded-full border px-4 py-2 font-semibold", !cat ? "border-forest bg-cyan text-night" : "border-line bg-paper")}>All</button>
         {CATS.map((c) => (
-          <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={clsx("rounded-full border px-4 py-2 font-semibold", cat === c ? "border-forest bg-forest text-white" : "border-line bg-paper")}>{CATEGORY_LABEL[c]}</button>
+          <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={clsx("rounded-full border px-4 py-2 font-semibold", cat === c ? "border-forest bg-cyan text-night" : "border-line bg-paper")}>{CATEGORY_LABEL[c]}</button>
         ))}
         <label htmlFor="biz-q" className="sr-only">Filter by name</label>
         <input id="biz-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name" className="ml-auto rounded-full border border-line bg-paper px-4 py-2" />

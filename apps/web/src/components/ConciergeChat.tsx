@@ -312,7 +312,7 @@ function Answer({ reply, onAction, onSpeak }: { reply: ConciergeReply; onAction:
     <div className="rounded-2xl rounded-bl-md border border-line bg-paper p-4 shadow-[var(--shadow-soft)]" data-testid="concierge-answer">
       <p data-testid="answered-by"
         className={clsx("-mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-x-2 rounded-t-2xl px-4 py-2 text-sm font-bold",
-          reply.mode === "live" ? "bg-lake text-white" : "bg-forest text-white")}>
+          reply.mode === "live" ? "bg-lake text-white" : "bg-cyan text-night")}>
         <span className="text-[11px] uppercase tracking-[0.14em] opacity-80">Answered by</span>
         {reply.mode === "live"
           ? <span>{reply.answered_by?.kind === "fallback" ? "Fallback AI model" : "AI model"} · {reply.answered_by?.model ?? "model"} (as reported by the provider)</span>
