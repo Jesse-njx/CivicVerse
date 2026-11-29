@@ -63,7 +63,7 @@ export function HomeKpis({ role }: { role: Role }) {
     <ul className="stagger grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Key figures" data-testid="home-kpis">
       <KpiCard label="Open reports in town" loading={summary.isLoading} value={sum?.reports.open ?? "-"} testId="home-kpi-reports" tone={STATUS_HEX.assigned}
         sub={sum ? `${sum.reports.resolved_or_closed} resolved or closed` : undefined}
-        how="Town-wide count only (no locations or text), including 7 seeded sample tickets." />
+        how="Town-wide count only (no locations or text), including 9 seeded sample tickets." />
       {role === "resident" ? (
         <KpiCard label="Your open requests" loading={mine.isLoading} value={myOpen ?? "-"} tone={STATUS_HEX.submitted}
           sub={mine.data ? `${mine.data.items.length} in total` : undefined}
@@ -128,7 +128,7 @@ export function NeedsAttention({ role }: { role: Role }) {
   return (
     <section aria-labelledby="na-title" className="flex h-full flex-col rounded-2xl border border-line bg-paper p-4 shadow-[var(--shadow-soft)]" data-testid="home-attention">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="na-title" className="flex items-center gap-2 text-lg font-bold text-white"><AlertTriangle className="h-4 w-4 text-gold" aria-hidden /> Needs attention</h2>
+        <h2 id="na-title" className="flex items-center gap-2 text-lg font-bold text-slate"><AlertTriangle className="h-4 w-4 text-gold" aria-hidden /> Needs attention</h2>
         {staff ? <Link to="/admin" className="text-sm font-semibold text-forest underline">Staff console</Link> : <Link to="/events" className="text-sm font-semibold text-forest underline">All events</Link>}
       </div>
       <p className="text-xs text-ink-muted">
@@ -148,7 +148,7 @@ export function NeedsAttention({ role }: { role: Role }) {
                 <span className="flex flex-wrap items-center gap-2"><span className="font-semibold">{r.title}</span>{r.badge}</span>
                 <span className="block text-sm text-ink-muted">{r.reason}</span>
               </span>
-              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-cyan" aria-hidden />
+              <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-forest" aria-hidden />
             </Link>
           </li>
         ))}
@@ -182,13 +182,13 @@ export function WeatherRail() {
   const label = live ? (live.status === "stale" ? "Last server reading" : "Weather now") : cached ? "Last known reading" : "Weather";
   return (
     <section className="flex items-center gap-3 rounded-2xl border border-line bg-paper px-4 py-3" data-testid="weather-now" aria-label="Weather">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan/10 text-cyan"><CloudSun className="h-5 w-5" aria-hidden /></span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-forest-50 text-forest"><CloudSun className="h-5 w-5" aria-hidden /></span>
       <div className="min-w-0 flex-1">
         <p className="micro text-ink-muted">{label} · St. Jacobs</p>
         {q.isLoading && <p className="h-5 w-32 animate-pulse rounded bg-sand" aria-label="Loading weather" />}
         {w && w.temperature_c != null && (
           <p className="truncate text-sm text-slate">
-            <span className="font-mono text-lg font-bold text-white tnum">{Math.round(w.temperature_c)}°C</span>
+            <span className="font-mono text-lg font-bold text-slate tnum">{Math.round(w.temperature_c)}°C</span>
             {" "}{w.condition}{w.feels_like_c != null ? ` · feels ${Math.round(w.feels_like_c)}°` : ""}
           </p>
         )}
@@ -204,7 +204,7 @@ export function WeatherRail() {
 export function StartDemoLink({ className }: { className?: string }) {
   return (
     <Link to="/live-demo" data-testid="start-live-demo"
-      className={clsx("inline-flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3 text-lg font-semibold text-night transition hover:brightness-105", className)}>
+      className={clsx("inline-flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3 text-lg font-semibold text-slate transition hover:brightness-105", className)}>
       Start live demo <ArrowRight className="h-5 w-5" aria-hidden />
     </Link>
   );

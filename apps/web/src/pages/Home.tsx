@@ -25,8 +25,8 @@ function HeroSearch() {
   return (
     <div className="relative">
       <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) search.mutate(q.trim()); }}
-        className="flex items-center gap-2 rounded-full border border-line bg-paper p-1 pl-4 transition-colors focus-within:border-cyan">
-        <Search className="h-5 w-5 shrink-0 text-cyan" aria-hidden />
+        className="flex items-center gap-2 rounded-full border border-line bg-paper p-1 pl-4 transition-colors focus-within:border-forest">
+        <Search className="h-5 w-5 shrink-0 text-forest" aria-hidden />
         <label htmlFor="hero-search" className="sr-only">{t("What are you looking for today?")}</label>
         <input id="hero-search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={200}
           placeholder={t("What are you looking for today?")} className="min-w-0 flex-1 bg-transparent py-2 outline-none placeholder:text-ink-muted/80" />
@@ -116,13 +116,13 @@ export default function Home() {
   return (
     <>
       <section className="relative">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top_left,rgba(63,208,224,0.10),transparent_60%)]" aria-hidden />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top_left,rgba(232,163,61,0.16),transparent_60%)]" aria-hidden />
         <div className="relative mx-auto max-w-[1480px] px-4 pb-10 pt-5 lg:px-8">
           {/* Slim header band: greeting + two actions. The dashboard below owns the first viewport. */}
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <p className="micro text-cyan">St. Jacobs · Township of Woolwich, Ontario</p>
-              <h1 className="mt-1 font-display text-3xl font-semibold leading-tight text-white sm:text-[2.4rem]" data-testid="greeting">
+              <p className="micro text-forest">St. Jacobs · Township of Woolwich, Ontario</p>
+              <h1 className="mt-1 font-display text-3xl font-semibold leading-tight text-slate sm:text-[2.4rem]" data-testid="greeting">
                 {firstName ? `${greeting()}, ${firstName}.` : t("Your town, one place.")}
               </h1>
               <p className="mt-1 text-sm text-ink-muted">
@@ -142,11 +142,11 @@ export default function Home() {
             <div className="min-w-0 space-y-4">
               <HomeKpis role={role} />
               {/* Desktop/tablet: interactive 3D miniature. Phones: static photo + list (no WebGL). */}
-              <div className="relative hidden h-[min(500px,54vh)] min-h-[380px] overflow-hidden rounded-[1.5rem] border border-line bg-night-2 shadow-[var(--shadow-lift)] md:block">
+              <div className="relative hidden h-[min(500px,54vh)] min-h-[380px] overflow-hidden rounded-[1.5rem] border border-line bg-paper shadow-[var(--shadow-lift)] md:block">
                 <TownMap key={`${mode3d}-${introKey}`} variant="hero" threeD={mode3d} intro={mode3d && !reduceMotion} places={landmarks} showLabels
                   selectedId={selected} onSelect={setSelected} className="h-full w-full" ariaLabel="Interactive miniature map of St. Jacobs. Landmarks are buttons; the same places are listed below." />
-                <p className="micro absolute left-4 top-4 max-w-[55%] rounded-lg border border-night-line bg-night/85 px-2.5 py-1.5 !text-[10px] text-slate backdrop-blur">
-                  {mode3d ? "Illustrative 3D model · heights estimated (cyan = mapped OSM height)" : "2D map · OpenStreetMap data"}
+                <p className="micro absolute left-4 top-4 max-w-[55%] rounded-lg border border-line bg-cream/85 px-2.5 py-1.5 !text-[10px] text-slate backdrop-blur">
+                  {mode3d ? "Illustrative 3D model · heights estimated (amber = mapped OSM height)" : "2D map · OpenStreetMap data"}
                 </p>
                 <div className="absolute right-4 top-4 flex gap-2">
                   {mode3d && !reduceMotion && <Button size="sm" variant="night" onClick={() => setIntroKey((k) => k + 1)}>Replay</Button>}
@@ -163,7 +163,7 @@ export default function Home() {
                   <li key={p.id} className="shrink-0">
                     <button type="button" aria-pressed={selected === p.id}
                       onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setSelected(p.id) : nav(`/explore?place=${p.id}`))}
-                      className={clsx("rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150", selected === p.id ? "border-cyan bg-cyan text-night" : "border-line bg-paper hover:bg-sand")}>
+                      className={clsx("rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors duration-150", selected === p.id ? "border-forest bg-forest text-white" : "border-line bg-paper hover:bg-sand")}>
                       {p.name.replace(/ \(.*\)$/, "")}
                     </button>
                   </li>
@@ -183,7 +183,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section aria-labelledby="today-title" className="border-y border-line bg-night-2/40">
+      <section aria-labelledby="today-title" className="border-y border-line bg-paper/40">
         <div className="mx-auto max-w-[1480px] px-4 py-6 lg:px-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="today-title" className="text-2xl font-semibold text-forest">{t("Today in Town")}</h2>
@@ -237,8 +237,8 @@ export default function Home() {
         <ul className="stagger mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           {SERVICE_TILES.map(({ cat, icon: Icon, label }) => (
             <li key={cat}>
-              <Link to={`/services?category=${cat}`} className="flex h-full items-center gap-3 rounded-2xl border border-line bg-paper p-4 font-bold transition-colors duration-150 hover:border-cyan/60 hover:bg-sand">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan/10 text-cyan"><Icon className="h-6 w-6" aria-hidden /></span>
+              <Link to={`/services?category=${cat}`} className="flex h-full items-center gap-3 rounded-2xl border border-line bg-paper p-4 font-bold transition-colors duration-150 hover:border-forest/40 hover:bg-sand">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-forest-50 text-forest"><Icon className="h-6 w-6" aria-hidden /></span>
                 {label}
               </Link>
             </li>
@@ -256,7 +256,7 @@ export default function Home() {
                 <img src={p.photo!.small} alt={`Photo: ${p.name}`} loading="lazy" className="h-48 w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 <div className="p-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-lake-700">{CATEGORY_LABEL[p.category]}</p>
-                  <p className="text-lg font-bold text-white">{p.name}</p>
+                  <p className="text-lg font-bold text-slate">{p.name}</p>
                   <p className="mt-1 text-[11px] text-ink-muted">Photo: {p.photo!.author} · {p.photo!.license}</p>
                 </div>
               </Link>

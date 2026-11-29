@@ -36,7 +36,7 @@ export default function AssistantPanel() {
   if (!open) return null;
   return (
     <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="assistant-title"
-      className="drawer-in fixed inset-x-2 bottom-2 top-16 z-50 flex flex-col rounded-3xl border border-line bg-night-2 p-4 shadow-[var(--shadow-lift)] sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[min(720px,calc(100vh-7rem))] sm:w-[440px]">
+      className="drawer-in fixed inset-x-2 bottom-2 top-16 z-50 flex flex-col rounded-3xl border border-line bg-paper p-4 shadow-[var(--shadow-lift)] sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[min(720px,calc(100vh-7rem))] sm:w-[440px]">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <h2 id="assistant-title" className="text-2xl font-semibold text-forest">Town concierge</h2>

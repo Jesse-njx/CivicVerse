@@ -162,7 +162,7 @@ function Detail() {
             <ol className="mt-4 space-y-4 border-l-2 border-line pl-5" data-testid="timeline">
               {tl.data?.items.map((t) => (
                 <li key={t.id} className="relative">
-                  <span className="absolute -left-[29px] top-1 grid h-4 w-4 place-items-center rounded-full bg-cyan text-night"><Check className="h-3 w-3" aria-hidden /></span>
+                  <span className="absolute -left-[29px] top-1 grid h-4 w-4 place-items-center rounded-full bg-forest text-white"><Check className="h-3 w-3" aria-hidden /></span>
                   <p className="font-semibold">
                     {t.kind === "note" ? (t.reason ?? "Note") : t.old_state ? `${STATUS_LABEL[t.old_state] ?? t.old_state} → ${STATUS_LABEL[t.new_state] ?? t.new_state}` : "Submitted"}
                   </p>

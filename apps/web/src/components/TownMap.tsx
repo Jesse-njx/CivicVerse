@@ -62,7 +62,7 @@ const ICONS: Record<string, string> = {
 const STATUS_COLOR = STATUS_HEX;
 /** Marker colours by category (same as the .cv-marker CSS); clusters take the colour of their dominant category. */
 const CAT_COLOR: Record<string, string> = {
-  community: "#12927F", library: "#2C9CC8", parks: "#3E7D3A", food_shops: "#B9772C", public_services: "#3E5B76", transit: "#6B4E9B", accessibility: "#12927F",
+  community: "#1F5C3D", library: "#3D6A94", parks: "#3E7D3A", food_shops: "#B9772C", public_services: "#3E5B76", transit: "#6B4E9B", accessibility: "#1F5C3D",
 };
 const CLUSTER_CATS = Object.keys(CAT_COLOR);
 
@@ -133,8 +133,8 @@ export default function TownMap(props: Props) {
   const [status, setStatus] = useState<"loading" | "ready" | "nowebgl" | "error">("loading");
   const [usedBasemap, setUsedBasemap] = useState<"local" | "osm">(basemap);
   const reduceMotion = useUI((s) => s.reduceMotion);
-  // One design language: every map uses the dark instrument style.
-  const dark = true;
+  // Daylight theme: every map uses the light offline style. The dark palette in localStyle() stays as a fallback.
+  const dark = false;
   const syncRef = useRef<(() => void) | null>(null);
   const geoRef = useRef<GeoJSON.FeatureCollection | null>(null);
   const propsRef = useRef(props);
@@ -423,7 +423,8 @@ export default function TownMap(props: Props) {
         const el = m.getElement();
         el.style.background = STATUS_COLOR[i.status] ?? "#999";
         el.setAttribute("aria-label", i.label);
-        el.style.outline = props.selectedId === i.id ? "3px solid #fff" : "";
+        el.style.outline = props.selectedId === i.id ? "3px solid #1E2B22" : "";
+        el.style.outlineOffset = "1px";
       });
       const data: GeoJSON.FeatureCollection = {
         type: "FeatureCollection",
@@ -435,7 +436,7 @@ export default function TownMap(props: Props) {
         map.addSource("heat", { type: "geojson", data });
         map.addLayer({ id: "heat", type: "circle", source: "heat", paint: {
           "circle-radius": ["interpolate", ["linear"], ["get", "count"], 1, 22, 5, 46],
-          "circle-color": "#3FD0E0", "circle-opacity": 0.16, "circle-stroke-color": "#3FD0E0", "circle-stroke-width": 1, "circle-stroke-opacity": 0.5,
+          "circle-color": "#E8A33D", "circle-opacity": 0.22, "circle-stroke-color": "#B97A1E", "circle-stroke-width": 1, "circle-stroke-opacity": 0.5,
         } }, map.getLayer("building") ? "building" : undefined);
       }
     });
@@ -455,7 +456,7 @@ export default function TownMap(props: Props) {
         return;
       }
       if (!pinMarker.current) {
-        pinMarker.current = new ml.Marker({ color: "#3FD0E0", draggable: !!propsRef.current.onPin }).setLngLat([props.pin.lon, props.pin.lat]).addTo(map);
+        pinMarker.current = new ml.Marker({ color: "#1F5C3D", draggable: !!propsRef.current.onPin }).setLngLat([props.pin.lon, props.pin.lat]).addTo(map);
         pinMarker.current.on("dragend", () => {
           const ll = pinMarker.current!.getLngLat();
           propsRef.current.onPin?.({ lat: ll.lat, lon: ll.lng });
@@ -466,7 +467,7 @@ export default function TownMap(props: Props) {
 
   if (status === "nowebgl" || status === "error") {
     return (
-      <div className={`map-grid grid place-items-center bg-night-2 text-center p-6 ${className ?? ""}`} role="img" aria-label={ariaLabel}>
+      <div className={`map-grid grid place-items-center bg-paper text-center p-6 ${className ?? ""}`} role="img" aria-label={ariaLabel}>
         <div className="max-w-sm">
           <p className="font-semibold">Interactive map unavailable on this device</p>
           <p className="text-sm text-ink-muted mt-1">WebGL is not available. Every place on the map is also in the list view.</p>
@@ -480,18 +481,18 @@ export default function TownMap(props: Props) {
       {/* Inline style: maplibre-gl.css sets .maplibregl-map{position:relative}, which beats layered Tailwind utilities. */}
       <div ref={ref} className="map-canvas" style={{ position: "absolute", inset: 0, opacity: status === "ready" ? 1 : 0 }} role="region" aria-label={ariaLabel} />
       {/* Poster shown instantly while WebGL and the town extract load, then cross-faded into the live map. */}
-      <div aria-hidden={status === "ready"} className="map-canvas pointer-events-none absolute inset-0 overflow-hidden bg-night-2"
+      <div aria-hidden={status === "ready"} className="map-canvas pointer-events-none absolute inset-0 overflow-hidden bg-paper"
         style={{ opacity: status === "ready" ? 0 : 1 }}>
         {variant === "hero" && <img src="/photos/st-jacobs-aerial-sm.webp" alt="" className="absolute inset-0 h-full w-full scale-105 object-cover opacity-35 blur-[2px]" />}
-        <div className="map-grid shimmer absolute inset-0 bg-gradient-to-b from-night/30 to-night/80" />
+        <div className="map-grid shimmer absolute inset-0 bg-gradient-to-b from-cream/30 to-cream/80" />
         {status === "loading" && (
-          <p className="micro absolute bottom-4 left-4 flex items-center gap-2 text-cyan" role="status">
-            <span className="live-dot h-2 w-2 rounded-full bg-cyan" /> {variant === "hero" ? "Building the 3D town model" : "Loading map"}
+          <p className="micro absolute bottom-4 left-4 flex items-center gap-2 text-forest" role="status">
+            <span className="live-dot h-2 w-2 rounded-full bg-gold" /> {variant === "hero" ? "Building the 3D town model" : "Loading map"}
           </p>
         )}
       </div>
       {basemap === "osm" && usedBasemap === "local" && status === "ready" && (
-        <div className="absolute left-3 top-3 rounded-lg border border-night-line bg-night-2/95 px-3 py-1.5 text-xs shadow">Online basemap unavailable - showing offline town map</div>
+        <div className="absolute left-3 top-3 rounded-lg border border-line bg-paper/95 px-3 py-1.5 text-xs shadow">Online basemap unavailable - showing offline town map</div>
       )}
     </div>
   );

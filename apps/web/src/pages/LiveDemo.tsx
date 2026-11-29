@@ -242,16 +242,16 @@ export default function LiveDemo() {
   const highlight = (side: Side) => coachOpen && step && (step.side === side || step.side === "both");
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-night text-slate" data-testid="live-demo">
+    <div className="flex h-[100dvh] flex-col bg-cream text-slate" data-testid="live-demo">
       <header className="flex items-center gap-x-3 gap-y-1 px-3 py-2 sm:px-4">
-        <Link to="/" className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-slate/80 transition-colors hover:bg-white/10">
+        <Link to="/" className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-slate transition-colors hover:bg-sand">
           <ArrowLeft className="h-4 w-4" aria-hidden /> Exit
         </Link>
-        <h1 className="text-lg font-bold text-white sm:text-xl">Live demo</h1>
+        <h1 className="text-lg font-bold text-slate sm:text-xl">Live demo</h1>
         <p className="hidden text-sm text-ink-muted md:block">A resident on their phone, the town's staff console beside it. Each has its own real server session. Demo data only.</p>
         <div className="ml-auto flex items-center gap-2">
           {confirmReset ? (
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm">
+            <span className="inline-flex items-center gap-2 rounded-full bg-sand px-3 py-1 text-sm">
               Reset demo tickets to the seed?
               <Button size="sm" variant="danger" onClick={resetDemo} disabled={busy === "reset"} data-testid="demo-confirm-reset">{busy === "reset" ? "Resetting…" : "Reset"}</Button>
               <Button size="sm" variant="night" onClick={() => setConfirmReset(false)}>Cancel</Button>
@@ -268,20 +268,20 @@ export default function LiveDemo() {
 
       {coachOpen && (
         <section aria-label="Demo guide" aria-live="polite" data-testid="coach"
-          className="anim-in mx-2 mb-2 rounded-2xl border border-night-line bg-night-2 px-4 py-3 text-slate shadow-[var(--shadow-lift)] sm:mx-3">
+          className="anim-in mx-2 mb-2 rounded-2xl border border-gold/70 bg-gold-50 px-4 py-3 text-slate shadow-[var(--shadow-soft)] sm:mx-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
             <div className="min-w-0 flex-1 text-sm sm:text-base">
-              <p className="micro flex flex-wrap items-center gap-2 text-cyan">
+              <p className="micro flex flex-wrap items-center gap-2 text-gold-700">
                 {finished ? "Demo complete" : `Step ${current + 1} of ${STEPS.length}`}
                 {step && step.side !== "both" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[11px] text-night">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[11px] text-slate">
                     {step.side === "left" ? <><ArrowLeft className="h-3 w-3" aria-hidden /> Resident side</> : <>Staff side <ArrowRight className="h-3 w-3" aria-hidden /></>}
                   </span>
                 )}
               </p>
               {step ? (
                 <>
-                  <p key={step.id} className="anim-in mt-0.5 text-base font-bold text-white sm:text-xl" data-testid="coach-title">{step.title}</p>
+                  <p key={step.id} className="anim-in mt-0.5 text-base font-bold text-slate sm:text-xl" data-testid="coach-title">{step.title}</p>
                   {!collapsed && (
                     <>
                       <p className="mt-0.5 sm:text-[1.05rem]">{step.doThis(state)}</p>
@@ -304,7 +304,7 @@ export default function LiveDemo() {
                 <Button size="sm" variant="secondary" onClick={copySentence}><Copy className="h-4 w-4" aria-hidden /> {copied ? "Copied" : "Copy a sentence"}</Button>
               )}
               {finished && <Button size="sm" onClick={restart} data-testid="demo-restart"><RotateCcw className="h-4 w-4" aria-hidden /> Run again</Button>}
-              <button type="button" onClick={() => setCollapsed((v) => !v)} className="rounded-full p-1.5 hover:bg-sand" aria-label={collapsed ? "Expand guide" : "Collapse guide"}>
+              <button type="button" onClick={() => setCollapsed((v) => !v)} className="rounded-full p-1.5 hover:bg-gold/25" aria-label={collapsed ? "Expand guide" : "Collapse guide"}>
                 {collapsed ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
               </button>
               <button type="button" onClick={() => setCoachOpen(false)} className="rounded-full p-1.5 hover:bg-sand" aria-label="Hide guide" data-testid="coach-dismiss">
@@ -316,7 +316,7 @@ export default function LiveDemo() {
             <ol className="mt-2 flex gap-1" aria-label="Progress">
               {STEPS.map((st, i) => (
                 <li key={st.id} title={st.title}
-                  className={clsx("h-1.5 flex-1 rounded-full transition-colors duration-500", finished || i < current ? "bg-cyan" : i === current ? "bg-gold" : "bg-sand")} />
+                  className={clsx("h-1.5 flex-1 rounded-full transition-colors duration-500", finished || i < current ? "bg-forest" : i === current ? "bg-gold" : "bg-paper ring-1 ring-inset ring-gold/40")} />
               ))}
             </ol>
           )}
@@ -324,10 +324,10 @@ export default function LiveDemo() {
       )}
 
       {/* Narrow screens: one pane at a time; both stay loaded and connected. */}
-      <div role="tablist" aria-label="Demo side" className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-full bg-white/10 p-1 lg:hidden">
+      <div role="tablist" aria-label="Demo side" className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-full bg-sand p-1 lg:hidden">
         {(["left", "right"] as const).map((side) => (
           <button key={side} role="tab" aria-selected={tab === side} onClick={() => setTab(side)}
-            className={clsx("rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-200", tab === side ? "bg-cyan text-night" : "text-slate/85")}>
+            className={clsx("rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-200", tab === side ? "bg-forest text-white" : "text-slate")}>
             {side === "left" ? "Resident" : "Staff"}
             {highlight(side) && tab !== side && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-gold" aria-label="next step here" />}
           </button>
@@ -342,24 +342,24 @@ export default function LiveDemo() {
             className={clsx("anim-in min-h-0 flex-col overflow-hidden ring-2 transition-shadow duration-500 lg:flex",
               tab === side ? "flex" : "hidden",
               side === "left"
-                ? "rounded-2xl bg-night lg:mx-auto lg:h-[min(100%,880px)] lg:w-[400px] lg:self-center lg:rounded-[2.75rem] lg:border-[10px] lg:border-[#04080D] lg:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8),0_0_0_1px_#26405A]"
-                : "rounded-2xl bg-night",
-              highlight(side) ? "ring-gold shadow-[0_0_0_6px_rgba(242,179,107,0.22)]" : "ring-transparent")}>
-            {side === "left" && <div className="hidden h-6 shrink-0 items-center justify-center bg-[#04080D] lg:flex" aria-hidden><span className="h-1.5 w-20 rounded-full bg-night-3" /></div>}
-            <div className={clsx("flex items-center gap-2 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]", side === "left" ? "bg-night-2 text-gold" : "bg-night-2 text-cyan")}>
+                ? "rounded-2xl bg-cream lg:mx-auto lg:h-[min(100%,880px)] lg:w-[400px] lg:self-center lg:rounded-[2.75rem] lg:border-[10px] lg:border-[#2B3A30] lg:shadow-[0_30px_70px_-24px_rgba(94,70,28,.55)]"
+                : "rounded-2xl bg-cream",
+              highlight(side) ? "ring-gold shadow-[0_0_0_6px_rgba(232,163,61,0.28)]" : "ring-transparent")}>
+            {side === "left" && <div className="hidden h-6 shrink-0 items-center justify-center bg-[#2B3A30] lg:flex" aria-hidden><span className="h-1.5 w-20 rounded-full bg-[#5A6B5E]" /></div>}
+            <div className={clsx("flex items-center gap-2 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]", side === "left" ? "border-b border-line bg-paper text-gold-700" : "border-b border-line bg-paper text-forest")}>
               {side === "left" ? "Resident · phone" : "Staff console"}
-              <span className="truncate font-sans text-xs font-normal normal-case tracking-normal text-slate/70">
+              <span className="truncate font-sans text-xs font-normal normal-case tracking-normal text-slate">
                 · {state.persona[side] ? personaLabel(state.persona[side]!) : "signed out"}<span className="hidden xl:inline"> · own session</span>
               </span>
-              <span className="ml-auto inline-flex items-center gap-1.5 font-sans text-xs font-normal normal-case tracking-normal text-slate/80">
-                <span className={clsx("h-2 w-2 rounded-full", state.live[side] === "sse" ? "live-dot bg-cyan" : state.live[side] === "polling" ? "bg-gold" : "bg-white/25")} aria-hidden />
+              <span className="ml-auto inline-flex items-center gap-1.5 font-sans text-xs font-normal normal-case tracking-normal text-slate">
+                <span className={clsx("h-2 w-2 rounded-full", state.live[side] === "sse" ? "live-dot bg-gold" : state.live[side] === "polling" ? "bg-gold/50" : "bg-line")} aria-hidden />
                 <Radio className="sr-only" aria-hidden />
                 {state.live[side] === "sse" ? "live" : state.live[side] === "polling" ? "polling" : "not connected"}
               </span>
             </div>
             <iframe key={keys[side]} ref={frames[side]} name={`cv-pane-${side}`} src={src[side]}
               title={side === "left" ? "Resident side of CivicVerse" : "Staff side of CivicVerse"}
-              data-testid={`pane-${side}`} className="min-h-0 w-full flex-1 border-0 bg-night" />
+              data-testid={`pane-${side}`} className="min-h-0 w-full flex-1 border-0 bg-cream" />
           </section>
         ))}
       </div>
@@ -381,7 +381,7 @@ function Summary({ s }: { s: DemoState }) {
   ];
   return (
     <div data-testid="coach-summary">
-      <p className="mt-0.5 flex items-center gap-2 text-lg font-bold text-white"><Check className="h-5 w-5 text-cyan" aria-hidden /> You reported it, and watched it get fixed.</p>
+      <p className="mt-0.5 flex items-center gap-2 text-lg font-bold text-slate"><Check className="h-5 w-5 text-forest" aria-hidden /> You reported it, and watched it get fixed.</p>
       <p className="text-sm text-ink-muted">Request <strong className="font-mono">{s.issue.ref}</strong>. Times below were recorded from real events in each side; every change is in the staff audit log.</p>
       <ol className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-x-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
         {rows.map(([label, at]) => (

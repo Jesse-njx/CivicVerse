@@ -48,7 +48,7 @@ export default function Services() {
               <button type="button" aria-pressed={category === cat}
                 onClick={() => setSp(category === cat ? {} : { category: cat })}
                 className={clsx("flex h-full w-full flex-col items-start gap-3 rounded-[var(--radius-card)] border p-5 text-left transition-colors",
-                  category === cat ? "border-forest bg-cyan text-night" : "border-line bg-paper hover:border-forest hover:bg-forest-50")}>
+                  category === cat ? "border-forest bg-forest text-white" : "border-line bg-paper hover:border-forest hover:bg-forest-50")}>
                 <span className={clsx("grid h-12 w-12 place-items-center rounded-2xl", category === cat ? "bg-white/15" : "bg-forest-50 text-forest")}><Icon className="h-6 w-6" aria-hidden /></span>
                 <span className="text-lg font-bold">{CATEGORY_LABEL[cat]}</span>
                 <span className={clsx("text-sm", category === cat ? "text-white/85" : "text-ink-muted")}>{desc}</span>

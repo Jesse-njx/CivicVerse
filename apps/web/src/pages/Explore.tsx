@@ -62,7 +62,7 @@ function PlaceDetail({ p, origin, onClose }: { p: Place; origin: { lat: number; 
             <a href={`https://www.openstreetmap.org/directions?to=${p.location.lat}%2C${p.location.lon}`} target="_blank" rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-full border border-line px-4 py-2 font-semibold hover:bg-sand">Directions (OpenStreetMap) <ExternalLink className="h-4 w-4" aria-hidden /></a>
           )}
-          <Link to={`/report?lat=${p.location?.lat ?? ""}&lon=${p.location?.lon ?? ""}`} className="inline-flex items-center gap-1 rounded-full bg-gold px-4 py-2 font-semibold text-night">Report a problem here</Link>
+          <Link to={`/report?lat=${p.location?.lat ?? ""}&lon=${p.location?.lon ?? ""}`} className="inline-flex items-center gap-1 rounded-full bg-gold px-4 py-2 font-semibold text-slate">Report a problem here</Link>
         </div>
         <SourceNote source={p.source} />
       </div>
@@ -131,8 +131,8 @@ export default function Explore() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="View" className="flex rounded-full border border-line bg-paper p-1">
-            <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")} className={clsx("inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold", view === "map" && "bg-cyan text-night")}><MapIcon className="h-4 w-4" aria-hidden />{t("Map view")}</button>
-            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} className={clsx("inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold", view === "list" && "bg-cyan text-night")}><List className="h-4 w-4" aria-hidden />{t("List view")}</button>
+            <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")} className={clsx("inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold", view === "map" && "bg-forest text-white")}><MapIcon className="h-4 w-4" aria-hidden />{t("Map view")}</button>
+            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} className={clsx("inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold", view === "list" && "bg-forest text-white")}><List className="h-4 w-4" aria-hidden />{t("List view")}</button>
           </div>
           {view === "map" && (
             <>
@@ -157,7 +157,7 @@ export default function Explore() {
             <div className="flex flex-wrap gap-2 lg:flex-col">
               {CHIPS.map((c) => (
                 <button key={c} type="button" aria-pressed={cats.includes(c)} onClick={() => toggleCat(c)}
-                  className={clsx("rounded-full border px-3.5 py-1.5 text-left text-sm font-semibold", cats.includes(c) ? "border-forest bg-cyan text-night" : "border-line bg-paper hover:bg-sand")}>
+                  className={clsx("rounded-full border px-3.5 py-1.5 text-left text-sm font-semibold", cats.includes(c) ? "border-forest bg-forest text-white" : "border-line bg-paper hover:bg-sand")}>
                   {CATEGORY_LABEL[c]}
                 </button>
               ))}

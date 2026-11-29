@@ -83,7 +83,7 @@ export function useLiveMarks(items: { id: string; status: string }[] | undefined
   const base = useRef<Map<string, string> | null>(null);
   const [marks, setMarks] = useState<Record<string, "new" | "changed">>({});
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (!items) return;
     const prev = base.current;

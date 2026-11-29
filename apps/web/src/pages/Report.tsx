@@ -48,8 +48,8 @@ function Steps({ step }: { step: number }) {
     <ol className="mb-5 grid grid-cols-3 gap-1.5 sm:mb-8 sm:gap-2" aria-label="Progress">
       {labels.map((l, i) => (
         <li key={l} aria-current={step === i ? "step" : undefined}
-          className={clsx("flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 text-center text-sm font-semibold sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-left sm:text-base", step === i ? "border-forest bg-cyan text-night" : i < step ? "border-forest/30 bg-forest-50 text-forest" : "border-line bg-paper text-ink-muted")}>
-          <span className={clsx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm", step === i ? "bg-night text-cyan" : i < step ? "bg-cyan text-night" : "bg-sand")}>
+          className={clsx("flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 text-center text-sm font-semibold sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-left sm:text-base", step === i ? "border-forest bg-forest text-white" : i < step ? "border-forest/30 bg-forest-50 text-forest" : "border-line bg-paper text-ink-muted")}>
+          <span className={clsx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm", step === i ? "bg-cream text-forest" : i < step ? "bg-forest text-white" : "bg-sand")}>
             {i < step ? <Check className="h-4 w-4" aria-hidden /> : i + 1}
           </span>
           <span className="max-w-full truncate">{l}</span>
@@ -199,7 +199,7 @@ export default function Report() {
     const r = submit.data;
     return (
       <div className="mx-auto max-w-2xl px-4 py-14 text-center">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-cyan text-night"><Check className="h-8 w-8" aria-hidden /></div>
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-forest text-white"><Check className="h-8 w-8" aria-hidden /></div>
         <h1 className="mt-5 text-4xl font-semibold text-forest">Request received</h1>
         <p className="mt-2 text-lg">Your reference is <strong className="font-mono text-2xl" data-testid="issue-ref">{r.public_ref}</strong></p>
         <div className="mt-3 flex justify-center"><StatusBadge status={r.status} /></div>

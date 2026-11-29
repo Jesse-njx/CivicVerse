@@ -99,7 +99,7 @@ function Waveform({ stream }: { stream: MediaStream | null }) {
       for (let i = 0; i < n; i++) {
         const v = data[i] / 255;
         const bh = Math.max(3, v * h);
-        c.fillStyle = "#2189B0";
+        c.fillStyle = "#1F5C3D";
         c.fillRect(i * bw + 2, (h - bh) / 2, bw - 4, bh);
       }
       raf = requestAnimationFrame(draw);
@@ -315,7 +315,7 @@ function Answer({ reply, onAction, onSpeak }: { reply: ConciergeReply; onAction:
     <div className="rounded-2xl rounded-bl-md border border-line bg-paper p-4 shadow-[var(--shadow-soft)]" data-testid="concierge-answer">
       <p data-testid="answered-by"
         className={clsx("-mx-4 -mt-4 mb-3 flex flex-wrap items-center gap-x-2 rounded-t-2xl px-4 py-2 text-sm font-bold",
-          reply.mode === "live" ? "bg-lake text-white" : "bg-cyan text-night")}>
+          reply.mode === "live" ? "bg-lake text-white" : "bg-forest text-white")}>
         <span className="text-[11px] uppercase tracking-[0.14em] opacity-80">Answered by</span>
         {reply.mode === "live"
           ? <span>{reply.answered_by?.kind === "fallback" ? "Fallback AI model" : "AI model"} · {reply.answered_by?.model ?? "model"} (as reported by the provider)</span>

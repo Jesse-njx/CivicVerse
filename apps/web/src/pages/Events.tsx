@@ -32,7 +32,7 @@ function EventCard({ e }: { e: EventItem }) {
       {photo ? (
         <img src={photo.small} alt="" loading="lazy" className="h-44 w-full object-cover" />
       ) : (
-        <div className="grid h-44 place-items-center bg-[linear-gradient(135deg,#0F2E2C,#123B52)] text-white" aria-hidden>
+        <div className="grid h-44 place-items-center bg-[linear-gradient(135deg,#E8F1EA,#FBF0DA)] text-forest" aria-hidden>
           <CalendarDays className="h-10 w-10 opacity-80" />
         </div>
       )}
@@ -76,7 +76,7 @@ export default function Events() {
       <div role="tablist" aria-label="Time range" className="mb-6 inline-flex rounded-full border border-line bg-paper p-1">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={range === t.id} onClick={() => setSp({ range: t.id })}
-            className={clsx("rounded-full px-5 py-2 font-semibold", range === t.id ? "bg-cyan text-night" : "hover:bg-sand")}>
+            className={clsx("rounded-full px-5 py-2 font-semibold", range === t.id ? "bg-forest text-white" : "hover:bg-sand")}>
             {t.label}
           </button>
         ))}
