@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import { STATUS_LABEL } from "./format";
+import { ISSUE_CATEGORIES, STATUS_LABEL } from "./format";
 import { paneUrl } from "./api";
 import { demoSignal } from "./demo";
 
@@ -20,10 +20,10 @@ export interface LiveEvent {
 interface LiveState {
   mode: "off" | "connecting" | "sse" | "polling";
   feed: LiveEvent[];
-  toast: { text: string; at: number } | null;
+  toast: { text: string; at: number; title?: string; status?: string } | null;
   setMode: (m: LiveState["mode"]) => void;
   push: (e: LiveEvent) => void;
-  setToast: (t: string | null) => void;
+  setToast: (t: string | null, extra?: { title?: string; status?: string }) => void;
 }
 
 export const useLive = create<LiveState>((set) => ({
@@ -32,7 +32,7 @@ export const useLive = create<LiveState>((set) => ({
   toast: null,
   setMode: (mode) => set({ mode }),
   push: (e) => set((s) => ({ feed: [e, ...s.feed].slice(0, 40) })),
-  setToast: (t) => set({ toast: t ? { text: t, at: Date.now() } : null }),
+  setToast: (t, extra) => set({ toast: t ? { text: t, at: Date.now(), ...extra } : null }),
 }));
 
 /**
@@ -66,11 +66,16 @@ export function useLiveBridge(userId: string | null) {
       qc.invalidateQueries({ queryKey: ["me"] });
       if (ev.issue_id) qc.invalidateQueries({ queryKey: ["issue", ev.issue_id] });
       qc.invalidateQueries({ queryKey: ["admin"] });
+      qc.invalidateQueries({ queryKey: ["town-summary"] });
       if (ev.type === "notification" && ev.status && ev.public_ref && !(ev as { replayed?: boolean }).replayed) {
         const label = STATUS_LABEL[ev.status] ?? ev.status;
-        setToast(ev.kind === "issue_submitted" ? `Request ${ev.public_ref} received` : `Request ${ev.public_ref} is now ${label}`);
+        setToast(ev.kind === "issue_submitted" ? `Request ${ev.public_ref} received` : `Request ${ev.public_ref} is now ${label}`,
+          { title: ev.kind === "issue_submitted" ? "Received" : label, status: ev.status });
       }
-      if (ev.type === "town" && ev.kind === "issue_created" && ev.public_ref) setToast(`New report ${ev.public_ref} in the staff queue`);
+      if (ev.type === "town" && ev.kind === "issue_created" && ev.public_ref) {
+        const cat = ev.category ? ISSUE_CATEGORIES.find((c) => c.value === ev.category)?.label ?? ev.category : null;
+        setToast(`New report ${ev.public_ref} in the staff queue`, { title: `New ticket${cat ? ` · ${cat}` : ""}`, status: "submitted" });
+      }
     };
 
     const connect = () => {

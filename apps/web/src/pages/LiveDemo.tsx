@@ -242,13 +242,13 @@ export default function LiveDemo() {
   const highlight = (side: Side) => coachOpen && step && (step.side === side || step.side === "both");
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-slate text-cream" data-testid="live-demo">
+    <div className="flex h-[100dvh] flex-col bg-night text-slate" data-testid="live-demo">
       <header className="flex items-center gap-x-3 gap-y-1 px-3 py-2 sm:px-4">
-        <Link to="/" className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-cream/80 hover:bg-white/10">
+        <Link to="/" className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-slate/80 transition-colors hover:bg-white/10">
           <ArrowLeft className="h-4 w-4" aria-hidden /> Exit
         </Link>
-        <h1 className="font-display text-lg font-semibold text-white sm:text-xl">Live demo</h1>
-        <p className="hidden text-sm text-cream/70 md:block">Resident and staff side by side, each with its own real server session. Demo data only.</p>
+        <h1 className="text-lg font-bold text-white sm:text-xl">Live demo</h1>
+        <p className="hidden text-sm text-ink-muted md:block">A resident on their phone, the town's staff console beside it. Each has its own real server session. Demo data only.</p>
         <div className="ml-auto flex items-center gap-2">
           {confirmReset ? (
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm">
@@ -268,23 +268,23 @@ export default function LiveDemo() {
 
       {coachOpen && (
         <section aria-label="Demo guide" aria-live="polite" data-testid="coach"
-          className="mx-2 mb-2 rounded-2xl bg-paper px-4 py-3 text-slate shadow-[var(--shadow-lift)] sm:mx-3">
+          className="anim-in mx-2 mb-2 rounded-2xl border border-night-line bg-night-2 px-4 py-3 text-slate shadow-[var(--shadow-lift)] sm:mx-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
             <div className="min-w-0 flex-1 text-sm sm:text-base">
-              <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-lake-700">
+              <p className="micro flex flex-wrap items-center gap-2 text-cyan">
                 {finished ? "Demo complete" : `Step ${current + 1} of ${STEPS.length}`}
                 {step && step.side !== "both" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[11px] text-slate">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[11px] text-night">
                     {step.side === "left" ? <><ArrowLeft className="h-3 w-3" aria-hidden /> Resident side</> : <>Staff side <ArrowRight className="h-3 w-3" aria-hidden /></>}
                   </span>
                 )}
               </p>
               {step ? (
                 <>
-                  <p className="mt-0.5 font-display text-base font-semibold text-forest sm:text-lg" data-testid="coach-title">{step.title}</p>
+                  <p key={step.id} className="anim-in mt-0.5 text-base font-bold text-white sm:text-xl" data-testid="coach-title">{step.title}</p>
                   {!collapsed && (
                     <>
-                      <p className="mt-0.5">{step.doThis(state)}</p>
+                      <p className="mt-0.5 sm:text-[1.05rem]">{step.doThis(state)}</p>
                       {step.happened?.(state) && <p className="mt-1 text-sm text-ink-muted"><span className="font-bold text-slate">What just happened: </span>{step.happened(state)}</p>}
                     </>
                   )}
@@ -316,7 +316,7 @@ export default function LiveDemo() {
             <ol className="mt-2 flex gap-1" aria-label="Progress">
               {STEPS.map((st, i) => (
                 <li key={st.id} title={st.title}
-                  className={clsx("h-1.5 flex-1 rounded-full", finished || i < current ? "bg-forest" : i === current ? "bg-gold" : "bg-sand")} />
+                  className={clsx("h-1.5 flex-1 rounded-full transition-colors duration-500", finished || i < current ? "bg-cyan" : i === current ? "bg-gold" : "bg-sand")} />
               ))}
             </ol>
           )}
@@ -327,32 +327,39 @@ export default function LiveDemo() {
       <div role="tablist" aria-label="Demo side" className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-full bg-white/10 p-1 lg:hidden">
         {(["left", "right"] as const).map((side) => (
           <button key={side} role="tab" aria-selected={tab === side} onClick={() => setTab(side)}
-            className={clsx("rounded-full px-3 py-1.5 text-sm font-semibold", tab === side ? "bg-cream text-slate" : "text-cream/85")}>
+            className={clsx("rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-200", tab === side ? "bg-cyan text-night" : "text-slate/85")}>
             {side === "left" ? "Resident" : "Staff"}
             {highlight(side) && tab !== side && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-gold" aria-label="next step here" />}
           </button>
         ))}
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-2 px-2 pb-2 lg:grid-cols-2 sm:px-3 sm:pb-3">
+      {/* Desktop: the resident in a phone frame + a large staff console. Narrow screens: one pane at a time (tabs, crossfade);
+          both iframes stay loaded and connected either way. */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 px-2 pb-2 sm:px-3 sm:pb-3 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-5 lg:px-5">
         {(["left", "right"] as const).map((side) => (
           <section key={side} aria-label={side === "left" ? "Resident side" : "Staff side"}
-            className={clsx("min-h-0 flex-col overflow-hidden rounded-2xl bg-cream ring-2 transition-shadow lg:flex",
+            className={clsx("anim-in min-h-0 flex-col overflow-hidden ring-2 transition-shadow duration-500 lg:flex",
               tab === side ? "flex" : "hidden",
-              highlight(side) ? "ring-gold shadow-[0_0_0_6px_rgba(242,179,107,0.25)]" : "ring-transparent")}>
-            <div className={clsx("flex items-center gap-2 px-3 py-1.5 text-xs font-bold uppercase tracking-wide", side === "left" ? "bg-forest text-white" : "bg-night text-cyan")}>
-              {side === "left" ? "Resident side" : "Staff side"}
-              <span className="truncate font-normal normal-case tracking-normal opacity-80">
-                · {state.persona[side] ? personaLabel(state.persona[side]!) : "signed out"}<span className="hidden sm:inline"> · own session</span>
+              side === "left"
+                ? "rounded-2xl bg-night lg:mx-auto lg:h-[min(100%,880px)] lg:w-[400px] lg:self-center lg:rounded-[2.75rem] lg:border-[10px] lg:border-[#04080D] lg:shadow-[0_30px_80px_-20px_rgba(0,0,0,.8),0_0_0_1px_#26405A]"
+                : "rounded-2xl bg-night",
+              highlight(side) ? "ring-gold shadow-[0_0_0_6px_rgba(242,179,107,0.22)]" : "ring-transparent")}>
+            {side === "left" && <div className="hidden h-6 shrink-0 items-center justify-center bg-[#04080D] lg:flex" aria-hidden><span className="h-1.5 w-20 rounded-full bg-night-3" /></div>}
+            <div className={clsx("flex items-center gap-2 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]", side === "left" ? "bg-night-2 text-gold" : "bg-night-2 text-cyan")}>
+              {side === "left" ? "Resident · phone" : "Staff console"}
+              <span className="truncate font-sans text-xs font-normal normal-case tracking-normal text-slate/70">
+                · {state.persona[side] ? personaLabel(state.persona[side]!) : "signed out"}<span className="hidden xl:inline"> · own session</span>
               </span>
-              <span className="ml-auto inline-flex items-center gap-1 font-normal normal-case tracking-normal">
-                <Radio className="h-3.5 w-3.5" aria-hidden />
+              <span className="ml-auto inline-flex items-center gap-1.5 font-sans text-xs font-normal normal-case tracking-normal text-slate/80">
+                <span className={clsx("h-2 w-2 rounded-full", state.live[side] === "sse" ? "live-dot bg-cyan" : state.live[side] === "polling" ? "bg-gold" : "bg-white/25")} aria-hidden />
+                <Radio className="sr-only" aria-hidden />
                 {state.live[side] === "sse" ? "live" : state.live[side] === "polling" ? "polling" : "not connected"}
               </span>
             </div>
             <iframe key={keys[side]} ref={frames[side]} name={`cv-pane-${side}`} src={src[side]}
               title={side === "left" ? "Resident side of CivicVerse" : "Staff side of CivicVerse"}
-              data-testid={`pane-${side}`} className="min-h-0 w-full flex-1 border-0 bg-cream" />
+              data-testid={`pane-${side}`} className="min-h-0 w-full flex-1 border-0 bg-night" />
           </section>
         ))}
       </div>
@@ -374,7 +381,7 @@ function Summary({ s }: { s: DemoState }) {
   ];
   return (
     <div data-testid="coach-summary">
-      <p className="mt-0.5 flex items-center gap-2 font-display text-lg font-semibold text-forest"><Check className="h-5 w-5" aria-hidden /> You reported it, and watched it get fixed.</p>
+      <p className="mt-0.5 flex items-center gap-2 text-lg font-bold text-white"><Check className="h-5 w-5 text-cyan" aria-hidden /> You reported it, and watched it get fixed.</p>
       <p className="text-sm text-ink-muted">Request <strong className="font-mono">{s.issue.ref}</strong>. Times below were recorded from real events in each side; every change is in the staff audit log.</p>
       <ol className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-x-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
         {rows.map(([label, at]) => (

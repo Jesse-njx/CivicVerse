@@ -11,7 +11,8 @@ import { useLive, usePollInterval } from "../lib/live";
 import { demoSignal } from "../lib/demo";
 import TownMap, { type HeatCell, type IssuePoint } from "../components/TownMap";
 import DemoLogin from "../components/DemoLogin";
-import { Button, Spinner, StatusBadge } from "../components/ui";
+import { Button, Spinner, STATUS_HEX, StatusBadge } from "../components/ui";
+import { useLiveMarks } from "../lib/motion";
 import { BarList, KpiCard } from "../components/Kpi";
 import { fmtHours, openCount, useAttention, useMetrics, type Metrics } from "../lib/insights";
 
@@ -40,7 +41,7 @@ export default function Admin() {
   if (role !== "staff" && role !== "admin") {
     return (
       <div className="min-h-[70vh] bg-night px-4 py-12 text-white">
-        <div className="mx-auto max-w-4xl rounded-[2rem] border border-night-line bg-night-2 p-6 [&_button]:text-slate">
+        <div className="mx-auto max-w-4xl rounded-[2rem] border border-night-line bg-night-2 p-6 ">
           <h1 className="mb-1 text-3xl font-semibold text-cyan">Staff console</h1>
           <p className="mb-5 text-white/70">Only sample staff and admin roles can open this console. The server enforces this - residents get 403.</p>
           <DemoLogin only={["staff", "admin"]} title="Sign in with a sample staff role" />
@@ -70,20 +71,22 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
   const list = useMemo(() => (issues.data?.items ?? []).filter((i) =>
     statusFilter === "all" ? true : statusFilter === "open" ? !["resolved", "closed"].includes(i.status) : i.status === statusFilter), [issues.data, statusFilter]);
   const points: IssuePoint[] = useMemo(() => list.map((i) => ({ id: i.id, lat: i.location.lat, lon: i.location.lon, status: i.status, label: `${i.public_ref} ${catLabel(i.category)}` })), [list]);
+  // Rows that arrive (or change status) over SSE slide in and flash once in their status colour.
+  const marks = useLiveMarks(issues.data?.items);
 
   return (
     <div className="dark-ui min-h-screen bg-night text-white/90">
       <div className="mx-auto max-w-[1680px] px-4 py-6 lg:px-6">
         <div className="flex flex-wrap items-center gap-3">
           <ShieldCheck className="h-7 w-7 text-cyan" aria-hidden />
-          <h1 className="font-display text-3xl font-semibold text-white">Operations console</h1>
-          <span className="rounded-full bg-night-3 px-3 py-1 text-xs font-bold uppercase tracking-wide text-cyan">St. Jacobs demo workspace · sample data</span>
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">Operations console</h1>
+          <span className="micro rounded-full border border-night-line bg-night-2 px-3 py-1 text-cyan">St. Jacobs demo workspace · sample data</span>
           <div role="tablist" aria-label="Console sections" className="ml-auto inline-flex rounded-full border border-night-line bg-night-2 p-1">
             {[["dashboard", "Dashboard", LayoutDashboard], ["queue", "Queue & map", ListChecks], ["content", "Content", FileText], ["audit", "Audit log", Activity]].map(([id, label, Icon]) => {
               const I = Icon as typeof ListChecks;
               return (
                 <button key={id as string} role="tab" aria-selected={tab === id} onClick={() => setSp({ tab: id as string })}
-                  className={clsx("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold", tab === id ? "bg-cyan text-night" : "text-white/80 hover:bg-night-3")}>
+                  className={clsx("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-150", tab === id ? "bg-cyan text-night" : "text-white/80 hover:bg-night-3")}>
                   <I className="h-4 w-4" aria-hidden /> {label as string}
                 </button>
               );
@@ -114,9 +117,11 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
               {issues.isError && <p className="p-3 text-alert">{errorMessage(issues.error)}</p>}
               <ul className="max-h-[340px] divide-y divide-night-line overflow-auto xl:max-h-[560px]" data-testid="admin-queue">
                 {list.map((i) => (
-                  <li key={i.id}>
+                  <li key={i.id} className={marks[i.id] === "new" ? "row-live" : marks[i.id] === "changed" ? "row-changed" : undefined}
+                    style={{ ["--flash" as string]: STATUS_HEX[i.status] }} data-live={marks[i.id]}>
                     <button type="button" onClick={() => select(i.id)} aria-current={selected === i.id}
-                      className={clsx("w-full px-3 py-3 text-left hover:bg-night-3", selected === i.id && "bg-night-3 ring-1 ring-inset ring-cyan")}>
+                      className={clsx("relative w-full border-l-[3px] px-3 py-3 text-left transition-colors duration-150 hover:bg-night-3", selected === i.id ? "bg-night-3 ring-1 ring-inset ring-cyan" : "")}
+                      style={{ borderLeftColor: STATUS_HEX[i.status] }}>
                       <span className="flex items-center justify-between gap-2">
                         <span className="font-mono font-bold text-cyan">{i.public_ref}</span>
                         <StatusBadge status={i.status} className="!text-xs" />
@@ -159,24 +164,25 @@ function Kpis({ m, loading }: { m?: Metrics; loading: boolean }) {
   const dur = (d: Metrics["durations"]["acknowledge"] | undefined) =>
     d?.median_hours != null ? fmtHours(d.median_hours) : "-";
   const durSub = (d: Metrics["durations"]["acknowledge"] | undefined) =>
-    !d ? "" : d.median_hours != null ? `median of ${d.sample_size} tickets` : `not enough data: ${d.sample_size} of ${d.min_sample} tickets needed`;
+    !d ? "" : d.median_hours != null ? `median of ${d.sample_size} tickets` : `needs ${d.min_sample}, have ${d.sample_size}`;
   return (
     <div className="mt-5">
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Key figures">
-        <KpiCard dark loading={loading} label="Open tickets" value={openCount(m) ?? "-"} testId="kpi-open"
+      <ul className="stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Key figures">
+        <KpiCard dark loading={loading} label="Open tickets" value={openCount(m) ?? "-"} testId="kpi-open" tone={STATUS_HEX.submitted}
           sub={sc ? `${sc.submitted} not yet acknowledged` : undefined}
           how="Count of tickets in Submitted, Acknowledged, Assigned or In progress." />
-        <KpiCard dark loading={loading} label="Acknowledged" value={sc?.acknowledged ?? "-"} testId="kpi-acknowledged"
+        <KpiCard dark loading={loading} label="Acknowledged" value={sc?.acknowledged ?? "-"} testId="kpi-acknowledged" tone={STATUS_HEX.acknowledged}
+          sub="awaiting assignment"
           how="Tickets whose current status is Acknowledged." />
-        <KpiCard dark loading={loading} label="In progress" value={sc ? sc.assigned + sc.in_progress : "-"} testId="kpi-in-progress"
+        <KpiCard dark loading={loading} label="In progress" value={sc ? sc.assigned + sc.in_progress : "-"} testId="kpi-in-progress" tone={STATUS_HEX.in_progress}
           sub={sc ? `${sc.assigned} assigned · ${sc.in_progress} started` : undefined}
           how="Tickets currently Assigned or In progress." />
-        <KpiCard dark loading={loading} label="Resolved" value={sc?.resolved ?? "-"} testId="kpi-resolved"
+        <KpiCard dark loading={loading} label="Resolved" value={sc?.resolved ?? "-"} testId="kpi-resolved" tone={STATUS_HEX.resolved}
           sub={sc ? `${sc.closed} closed` : undefined} how="Tickets whose current status is Resolved; Closed counted separately." />
-        <KpiCard dark loading={loading} label="Median to acknowledge" value={dur(m?.durations.acknowledge)} testId="kpi-median-ack"
+        <KpiCard dark loading={loading} label="Median to ack" value={dur(m?.durations.acknowledge)} testId="kpi-median-ack" tone={STATUS_HEX.assigned}
           sub={durSub(m?.durations.acknowledge)}
           how="From each ticket's Submitted timestamp to its first Acknowledged timestamp in the transition log. Shown from 3 tickets." />
-        <KpiCard dark loading={loading} label="Median to resolve" value={dur(m?.durations.resolve)} testId="kpi-median-resolve"
+        <KpiCard dark loading={loading} label="Median to resolve" value={dur(m?.durations.resolve)} testId="kpi-median-resolve" tone={STATUS_HEX.closed}
           sub={durSub(m?.durations.resolve)}
           how="From Submitted to the first Resolved timestamp in the transition log. Shown from 3 tickets." />
       </ul>
@@ -191,7 +197,8 @@ function Dashboard({ m, issues, onOpen }: { m?: Metrics; issues: Issue[]; onOpen
   const points: IssuePoint[] = useMemo(() => open.map((i) => ({ id: i.id, lat: i.location.lat, lon: i.location.lon, status: i.status, label: `${i.public_ref} ${catLabel(i.category)}` })), [open]);
   const catRows = Object.entries(m?.by_category ?? {}).sort((a, b) => b[1].total - a[1].total)
     .map(([k, v]) => ({ key: k, label: catLabel(k), value: v.total, accent: v.open }));
-  const statusRows = STATUS_ORDER.map((s) => ({ key: s, label: STATUS_LABEL[s], value: m?.status_counts[s] ?? 0 }));
+  const statusRows = STATUS_ORDER.map((s) => ({ key: s, label: STATUS_LABEL[s], value: m?.status_counts[s] ?? 0, color: STATUS_HEX[s] }));
+  const attMarks = useLiveMarks(att.data?.items);
   return (
     <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)]">
       <section aria-labelledby="na-h" className="rounded-2xl border border-night-line bg-night-2 p-4" data-testid="needs-attention">
@@ -202,11 +209,12 @@ function Dashboard({ m, issues, onOpen }: { m?: Metrics; issues: Issue[]; onOpen
         {att.data && att.data.items.length === 0 && <p className="mt-3 text-sm text-white/60">Nothing matches a rule right now.</p>}
         <ul className="mt-3 divide-y divide-night-line">
           {att.data?.items.map((a) => (
-            <li key={a.id}>
-              <button type="button" onClick={() => onOpen(a.id)} className="w-full py-2.5 text-left hover:bg-night-3">
+            <li key={a.id} className={attMarks[a.id] === "new" ? "row-live rounded-lg" : attMarks[a.id] === "changed" ? "row-changed rounded-lg" : undefined}
+              style={{ ["--flash" as string]: STATUS_HEX[a.status] }}>
+              <button type="button" onClick={() => onOpen(a.id)} className="w-full rounded-lg px-1 py-2.5 text-left transition-colors duration-150 hover:bg-night-3">
                 <span className="flex items-center gap-2">
                   <span className={clsx("h-2.5 w-2.5 shrink-0 rounded-full", a.severity >= 3 ? "bg-alert" : a.severity === 2 ? "bg-gold" : "bg-white/40")} aria-hidden />
-                  <span className="font-mono font-bold text-cyan">{a.public_ref}</span>
+                  <span className="whitespace-nowrap font-mono font-bold text-cyan">{a.public_ref}</span>
                   <span className="truncate font-semibold">{catLabel(a.category)}</span>
                   <StatusBadge status={a.status} className="ml-auto !text-xs" />
                 </span>
@@ -231,7 +239,7 @@ function Dashboard({ m, issues, onOpen }: { m?: Metrics; issues: Issue[]; onOpen
       <section aria-label="Map of open tickets" className="relative min-h-[380px] overflow-hidden rounded-2xl border border-night-line">
         <TownMap variant="admin" issues={points} onSelect={onOpen} className="h-full min-h-[380px] w-full"
           ariaLabel="Map of open tickets. The same tickets are in the needs-attention list and the queue." />
-        <p className="absolute left-3 top-3 rounded-full bg-night-2/90 px-3 py-1 text-xs font-semibold text-white">Open tickets · {open.length}</p>
+        <p className="micro absolute left-3 top-3 rounded-full border border-night-line bg-night-2/90 px-3 py-1 text-white">Open tickets · {open.length}</p>
       </section>
     </div>
   );
@@ -248,7 +256,7 @@ function LiveFeed() {
   return (
     <section aria-labelledby="feed-h" className="rounded-2xl border border-night-line bg-night-2 p-4">
       <h2 id="feed-h" className="flex items-center gap-2 font-semibold">
-        <span className={clsx("h-2.5 w-2.5 rounded-full", mode === "sse" ? "bg-cyan" : mode === "polling" ? "bg-gold" : "bg-white/30")} aria-hidden />
+        <span className={clsx("h-2.5 w-2.5 rounded-full", mode === "sse" ? "live-dot bg-cyan" : mode === "polling" ? "bg-gold" : "bg-white/30")} aria-hidden />
         Live activity <span className="text-xs font-normal text-white/50">({mode === "sse" ? "server-sent events" : mode === "polling" ? "polling every 3 s" : "connecting"})</span>
       </h2>
       <ol className="mt-3 max-h-64 space-y-2 overflow-auto text-sm" aria-live="polite" data-testid="live-feed">
@@ -264,7 +272,8 @@ function LiveFeed() {
           </>
         )}
         {feed.map((e, idx) => (
-          <li key={`${e.at}-${idx}`} className="rounded-lg bg-night-3 px-3 py-2">
+          <li key={`${e.at}-${e.type}-${e.kind ?? ""}-${e.issue_id ?? idx}`} className="row-live rounded-lg border-l-[3px] bg-night-3 px-3 py-2"
+            style={{ borderLeftColor: STATUS_HEX[e.status ?? ""] ?? "var(--color-cyan)", ["--flash" as string]: STATUS_HEX[e.status ?? ""] ?? "var(--color-cyan)" }}>
             <span className="font-mono text-cyan">{e.public_ref ?? e.issue_id?.slice(0, 8)}</span>{" "}
             {e.kind === "issue_submitted" || e.kind === "issue_created" ? "new report" : `→ ${STATUS_LABEL[e.status ?? ""] ?? e.status ?? e.type}`}
             <span className="float-right text-xs text-white/45">{new Date(e.at).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>
@@ -460,7 +469,7 @@ function Content({ isAdmin }: { isAdmin: boolean }) {
         <ul className="mt-3 divide-y divide-night-line">
           {q.data?.items.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
-              <span className={clsx("rounded-full px-2 py-0.5 text-xs font-bold uppercase", c.status === "published" ? "bg-forest text-white" : c.status === "draft" ? "bg-gold text-slate" : "bg-night-3 text-white/60")}>{c.status}</span>
+              <span className={clsx("rounded-full px-2 py-0.5 text-xs font-bold uppercase", c.status === "published" ? "bg-cyan text-night" : c.status === "draft" ? "bg-gold text-night" : "bg-night-3 text-white/60")}>{c.status}</span>
               <span className="min-w-0 flex-1 truncate font-semibold">{c.title}</span>
               {q.data.can_edit && (c.status === "published"
                 ? <Button size="sm" variant="night" onClick={() => setPreview({ item: c, action: "unpublish" })}>Unpublish</Button>

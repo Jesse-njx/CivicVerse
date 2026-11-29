@@ -10,23 +10,25 @@
   --font-sans: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --color-cream: #F7F6F0;
-  --color-paper: #FFFEFA;
-  --color-sand: #ECE8DC;
-  --color-line: #DAD5C6;
-  --color-forest: #164E45;
-  --color-forest-600: #1F6357;
-  --color-forest-50: #E6EFEC;
-  --color-lake: #2189B0;
-  --color-lake-700: #176A8A;
-  --color-lake-50: #E4F2F8;
-  --color-slate: #172B36;
-  --color-ink-muted: #4B5D66;
+  /* One product, one language: the console's dark instrument palette is now the base theme.
+     Token names are kept (cream = page, paper = card, slate = primary text) so every page follows. */
+  --color-cream: #0C1724;
+  --color-paper: #12212F;
+  --color-sand: #1A2D3E;
+  --color-line: #26405A;
+  --color-forest: #12927F;
+  --color-forest-600: #17A892;
+  --color-forest-50: #0F2E2C;
+  --color-lake: #2C9CC8;
+  --color-lake-700: #74C9EC;
+  --color-lake-50: #102838;
+  --color-slate: #E6EDF2;
+  --color-ink-muted: #93A6B5;
   --color-gold: #F2B36B;
-  --color-gold-700: #9A5B12;
-  --color-gold-50: #FDF2E3;
-  --color-alert: #A3361F;
-  --color-alert-50: #FBEAE5;
+  --color-gold-700: #F5C890;
+  --color-gold-50: #2B2316;
+  --color-alert: #EF7A5E;
+  --color-alert-50: #2F1914;
 
   --color-night: #0C1724;
   --color-night-2: #12212F;
@@ -35,17 +37,32 @@
   --color-cyan: #3FD0E0;
   --color-cyan-dim: #2A97A6;
 
+  /* Status colours: identical on the resident side, the console, the map and every chart. */
+  --color-st-submitted: #F2B36B;
+  --color-st-acknowledged: #E8D36A;
+  --color-st-assigned: #3FD0E0;
+  --color-st-in_progress: #4AA8DD;
+  --color-st-resolved: #5BC08A;
+  --color-st-closed: #7C8B96;
+
   --radius-card: 1.25rem;
-  --shadow-soft: 0 1px 2px rgb(23 43 54 / 0.06), 0 8px 24px -8px rgb(23 43 54 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(23 43 54 / 0.08), 0 18px 40px -12px rgb(23 43 54 / 0.28);
+  --shadow-soft: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -14px rgb(0 0 0 / 0.55);
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 22px 48px -16px rgb(0 0 0 / 0.7);
+
+  /* Motion tokens */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-1: 160ms;
+  --dur-2: 260ms;
+  --dur-3: 520ms;
+  --dur-4: 900ms;
 }
 
 :root {
   --text-scale: 1;
-  color-scheme: light;
+  color-scheme: dark;
 }
 html { font-size: calc(17px * var(--text-scale)); }
-html.in-pane { font-size: calc(14px * var(--text-scale)); }
+html.in-pane { font-size: calc(15px * var(--text-scale)); }
 body {
   margin: 0;
   background: var(--color-cream);
@@ -54,16 +71,22 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; line-height: 1.1; }
+h1, h2, h3 { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; }
+/* Headings read white; teal stays the accent for links and small labels. */
+:where(h1, h2, h3).text-forest { color: #F1F6F9; }
+.font-display { font-family: var(--font-display); letter-spacing: -0.015em; }
+.tnum { font-variant-numeric: tabular-nums; }
+/* Mono micro-label used on both sides */
+.micro { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 
 /* Visible, consistent focus ring for keyboard users */
 :focus-visible { outline: 3px solid var(--color-lake); outline-offset: 2px; border-radius: 6px; }
 .dark-ui :focus-visible { outline-color: var(--color-cyan); }
 
 /* High contrast mode */
-html.hc body { background: #fff; color: #000; }
-html.hc .text-ink-muted { color: #1d2a31 !important; }
-html.hc .border-line { border-color: #333 !important; }
+html.hc body { background: #000; color: #fff; }
+html.hc .text-ink-muted { color: #dbe5ec !important; }
+html.hc .border-line { border-color: #9fb4c4 !important; }
 html.hc a { text-decoration: underline; }
 
 /* Reduced motion: user preference or in-app toggle */
@@ -73,38 +96,101 @@ html.hc a { text-decoration: underline; }
 html.rm *, html.rm *::before, html.rm *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 
 .skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; }
-.skip-link:focus { left: 1rem; top: 1rem; background: var(--color-slate); color: #fff; padding: .6rem 1rem; border-radius: .5rem; }
+.skip-link:focus { left: 1rem; top: 1rem; background: var(--color-cyan); color: var(--color-night); padding: .6rem 1rem; border-radius: .5rem; }
 
 /* Map markers (HTML buttons, keyboard reachable) */
-.cv-marker { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; border: 3px solid #fff;
+.cv-marker { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; border: 2px solid #E6EDF2;
   background: var(--color-forest); color: #fff; box-shadow: var(--shadow-soft); cursor: pointer; transition: transform .2s ease; }
 .cv-marker:hover, .cv-marker[aria-pressed="true"] { transform: scale(1.18); }
 .cv-marker[data-cat="library"] { background: var(--color-lake); }
 .cv-marker[data-cat="parks"] { background: #3E7D3A; }
-.cv-marker[data-cat="food_shops"] { background: var(--color-gold-700); }
-.cv-marker[data-cat="public_services"] { background: var(--color-slate); }
+.cv-marker[data-cat="food_shops"] { background: #B9772C; }
+.cv-marker[data-cat="public_services"] { background: #3E5B76; }
 .cv-marker[data-cat="transit"] { background: #6B4E9B; }
-.cv-marker[data-cat="event"] { background: var(--color-gold); color: var(--color-slate); }
+.cv-marker[data-cat="event"] { background: var(--color-gold); color: var(--color-night); }
 .cv-marker.is-highlight { outline: 4px solid var(--color-gold); outline-offset: 2px; animation: cvpulse 1.6s ease-out 3; }
 .cv-marker.is-dim { opacity: .28; transform: scale(.8); }
 .cv-marker.is-highlight { transform: scale(1.25); z-index: 2; }
-.cv-label { margin-top: 4px; background: rgb(255 254 250 / .95); color: var(--color-slate); font: 600 12px/1.2 var(--font-sans);
+.cv-label { margin-top: 4px; background: rgb(18 33 47 / .92); border: 1px solid var(--color-night-line); color: var(--color-slate); font: 600 12px/1.2 var(--font-sans);
   padding: 2px 7px; border-radius: 6px; white-space: nowrap; box-shadow: var(--shadow-soft); pointer-events: none; }
 .cv-issue { width: 18px; height: 18px; border-radius: 999px; border: 2px solid #0C1724; cursor: pointer; }
 @keyframes cvpulse { 0% { box-shadow: 0 0 0 0 rgb(242 179 107 / .8); } 100% { box-shadow: 0 0 0 18px rgb(242 179 107 / 0); } }
 
-.maplibregl-ctrl-attrib { font-size: 11px; }
-.dark-ui .maplibregl-ctrl-attrib { background: rgb(12 23 36 / .8) !important; color: #b9c7d3; }
-.dark-ui .maplibregl-ctrl-attrib a { color: #cfe; }
+.maplibregl-ctrl-attrib { font-size: 11px; background: rgb(12 23 36 / .8) !important; color: #b9c7d3; }
+.maplibregl-ctrl-attrib a { color: #cfe; }
+.maplibregl-ctrl-group { background: var(--color-night-2) !important; border: 1px solid var(--color-night-line); }
+.maplibregl-ctrl-group button + button { border-top-color: var(--color-night-line) !important; }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); }
 
 .fade-edge { mask-image: linear-gradient(to bottom, #000 70%, transparent); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
-@keyframes cvfadeup { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.anim-in { animation: cvfadeup .5s ease both; }
+@keyframes cvfadeup { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.anim-in { animation: cvfadeup var(--dur-2) var(--ease-out) both; }
+
+/* ---------- Motion system (transform / opacity only) ---------- */
+.route-enter { animation: cvfadeup 200ms var(--ease-out) both; }
+/* Stagger children on first mount, 35 ms apart */
+.stagger > * { animation: cvfadeup var(--dur-3) var(--ease-out) both; }
+.stagger > *:nth-child(2) { animation-delay: 35ms; }  .stagger > *:nth-child(3) { animation-delay: 70ms; }
+.stagger > *:nth-child(4) { animation-delay: 105ms; } .stagger > *:nth-child(5) { animation-delay: 140ms; }
+.stagger > *:nth-child(6) { animation-delay: 175ms; } .stagger > *:nth-child(7) { animation-delay: 210ms; }
+.stagger > *:nth-child(8) { animation-delay: 245ms; } .stagger > *:nth-child(n+9) { animation-delay: 280ms; }
+
+/* Bars grow from the left (scaleX), on mount and on every data change */
+.bar-fill { transform-origin: left center; transition: transform var(--dur-4) var(--ease-out); }
+
+/* A KPI value that just changed pulses once */
+@keyframes cvkpipulse { 0% { transform: scale(1); } 30% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.kpi-pulse { animation: cvkpipulse var(--dur-3) var(--ease-out); display: inline-block; }
+@keyframes cvring { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.04); } }
+.kpi-ring { position: absolute; inset: -1px; border-radius: inherit; border: 2px solid var(--flash, var(--color-cyan)); pointer-events: none; animation: cvring var(--dur-4) var(--ease-out) both; }
+
+/* A row that arrived live: slides in, then one flash in its status colour */
+@keyframes cvslidein { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes cvflash { 0% { opacity: .55; } 100% { opacity: 0; } }
+.row-live { position: relative; animation: cvslidein var(--dur-3) var(--ease-out) both; }
+.row-live::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, var(--flash, var(--color-cyan)), transparent 85%); opacity: 0; animation: cvflash 1.6s var(--ease-out) 1; }
+.row-changed { position: relative; }
+.row-changed::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(90deg, var(--flash, var(--color-cyan)), transparent 85%); opacity: 0; animation: cvflash 1.6s var(--ease-out) 1; }
+
+/* Live toast chip, bottom-left */
+@keyframes cvchipin { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes cvchipout { to { opacity: 0; transform: translateY(6px); } }
+.chip-in { animation: cvchipin var(--dur-2) var(--ease-out) both; }
+.chip-out { animation: cvchipout var(--dur-3) var(--ease-out) both; }
+@keyframes cvlivedot { 0% { box-shadow: 0 0 0 0 rgb(63 208 224 / .7); } 100% { box-shadow: 0 0 0 8px rgb(63 208 224 / 0); } }
+.live-dot { animation: cvlivedot 1.8s var(--ease-out) infinite; }
+
+/* Drawer slides in from the right/bottom instead of snapping */
+@keyframes cvdrawer { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (min-width: 640px) { @keyframes cvdrawer { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } } }
+.drawer-in { animation: cvdrawer var(--dur-2) var(--ease-out) both; }
+
+/* Map poster -> live map crossfade */
+.map-canvas { transition: opacity var(--dur-3) var(--ease-out); }
+@keyframes cvshimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(63 208 224 / .08), transparent); animation: cvshimmer 1.6s linear infinite; }
+.map-grid { background-image: linear-gradient(rgb(63 208 224 / .06) 1px, transparent 1px), linear-gradient(90deg, rgb(63 208 224 / .06) 1px, transparent 1px); background-size: 32px 32px; }
+
+/* Map clusters (Explore) */
+.cv-cluster { display: grid; place-items: center; border-radius: 999px; color: #fff; font: 700 13px/1 var(--font-mono);
+  border: 2px solid rgb(230 237 242 / .9); box-shadow: 0 0 0 6px rgb(12 23 36 / .35), var(--shadow-soft); cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out); animation: cvfadeup var(--dur-2) var(--ease-out) both; }
+.cv-cluster:hover { transform: scale(1.08); }
 
 @media print {
+  :root {
+    --color-cream: #F7F6F0; --color-paper: #FFFEFA; --color-sand: #ECE8DC; --color-line: #DAD5C6;
+    --color-forest: #164E45; --color-forest-50: #E6EFEC; --color-lake: #2189B0; --color-lake-700: #176A8A; --color-lake-50: #E4F2F8;
+    --color-slate: #172B36; --color-ink-muted: #4B5D66; --color-gold-700: #9A5B12; --color-gold-50: #FDF2E3; --color-alert: #A3361F; --color-alert-50: #FBEAE5;
+    color-scheme: light;
+  }
+  :where(h1, h2, h3).text-forest { color: #164E45; }
   header, nav, footer, .no-print { display: none !important; }
   body { background: #fff; }
 }

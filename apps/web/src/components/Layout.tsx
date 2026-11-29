@@ -9,7 +9,7 @@ import { useUI } from "../state/ui";
 import { PANE } from "../lib/api";
 import { demoSignal } from "../lib/demo";
 import AssistantPanel from "./AssistantPanel";
-import { Button } from "./ui";
+import { Button, STATUS_HEX } from "./ui";
 
 const NAV = [
   { to: "/", label: "Home", end: true },
@@ -23,7 +23,7 @@ const NAV = [
 
 export function DemoBanner() {
   return (
-    <div className="bg-slate px-4 py-1.5 text-center text-sm text-cream" role="note">
+    <div className="border-b border-night-line bg-night px-4 py-1.5 text-center text-sm text-slate" role="note">
       <strong className="text-gold">Demo portal - not sent to municipal authorities.</strong>{" "}
       <span className="opacity-90">Not an official Township of Woolwich service. For emergencies call 9-1-1.</span>
     </div>
@@ -78,7 +78,7 @@ function AccessibilityMenu() {
             <div className="flex gap-2">
               {[1, 1.15, 1.3].map((s) => (
                 <button key={s} type="button" aria-pressed={textScale === s} onClick={() => setPrefs({ textScale: s })}
-                  className={clsx("flex-1 rounded-xl border px-3 py-2 font-bold", textScale === s ? "border-forest bg-forest text-white" : "border-line")}>
+                  className={clsx("flex-1 rounded-xl border px-3 py-2 font-bold", textScale === s ? "border-forest bg-cyan text-night" : "border-line")}>
                   {s === 1 ? "A" : s === 1.15 ? "A+" : "A++"}
                 </button>
               ))}
@@ -155,25 +155,36 @@ function LiveDot() {
   const mode = useLive((s) => s.mode);
   if (mode === "off") return null;
   return (
-    <span className="hidden items-center gap-1 rounded-full bg-forest-50 px-2 py-1 text-xs font-bold text-forest lg:inline-flex" title="Live updates">
-      <Radio className="h-3.5 w-3.5" aria-hidden /> {mode === "sse" ? "Live" : mode === "polling" ? "Polling" : "…"}
+    <span className="hidden items-center gap-1.5 rounded-full border border-night-line bg-night-2 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan lg:inline-flex" title="Live updates">
+      <span className={clsx("h-2 w-2 rounded-full", mode === "sse" ? "live-dot bg-cyan" : "bg-gold")} aria-hidden />
+      <Radio className="sr-only" aria-hidden /> {mode === "sse" ? "Live" : mode === "polling" ? "Polling" : "…"}
     </span>
   );
 }
 
+/** Live chip, bottom-left: appears when a real SSE event arrives, then fades. */
 function Toast() {
   const toast = useLive((s) => s.toast);
   const setToast = useLive((s) => s.setToast);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 6000);
-    return () => clearTimeout(t);
+    setLeaving(false);
+    const t1 = setTimeout(() => setLeaving(true), 5400);
+    const t2 = setTimeout(() => setToast(null), 6000);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [toast, setToast]);
+  const color = toast?.status ? STATUS_HEX[toast.status] : "var(--color-cyan)";
   return (
-    <div aria-live="polite" className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2">
+    <div aria-live="polite" className="pointer-events-none fixed bottom-4 left-4 z-50 max-w-[calc(100vw-6rem)] sm:bottom-5 sm:left-5">
       {toast && (
-        <div className="anim-in pointer-events-auto rounded-full bg-slate px-5 py-3 font-semibold text-cream shadow-[var(--shadow-lift)]" data-testid="toast">
-          {toast.text}
+        <div key={toast.at} data-testid="toast"
+          className={clsx("pointer-events-auto flex items-center gap-3 rounded-2xl border border-night-line bg-night-2/95 py-2.5 pl-3 pr-4 shadow-[var(--shadow-lift)] backdrop-blur", leaving ? "chip-out" : "chip-in")}>
+          <span className="live-dot h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+          <span className="min-w-0">
+            <span className="micro block text-ink-muted">{toast.title ?? "Live update"} · just now</span>
+            <span className="block truncate text-sm font-semibold text-white">{toast.text}</span>
+          </span>
         </div>
       )}
     </div>
@@ -200,13 +211,13 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="skip-link">Skip to content</a>
       <DemoBanner />
-      <header className="sticky top-0 z-40 border-b border-line bg-cream/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-line bg-night/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1480px] items-center gap-2 px-4 py-2.5 sm:gap-3 lg:px-8">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="CivicVerse home">
             <img src="/logo.svg" alt="" className="h-10 w-10" />
             <span className="leading-tight">
-              <span className="block font-display text-xl font-semibold text-forest">CivicVerse</span>
-              <span className="hidden text-xs text-ink-muted sm:block">St. Jacobs · Woolwich (demo)</span>
+              <span className="block text-lg font-bold tracking-tight text-white">CivicVerse</span>
+              <span className="micro hidden !text-[10px] text-ink-muted sm:block">St. Jacobs · Woolwich · demo</span>
             </span>
           </Link>
           <nav aria-label="Main" className="ml-4 hidden flex-1 lg:block">
@@ -214,14 +225,14 @@ export default function Layout() {
               {NAV.map((n) => (
                 <li key={n.to}>
                   <NavLink to={n.to} end={n.end}
-                    className={({ isActive }) => clsx("whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] font-semibold", isActive ? "bg-forest text-white" : "text-slate hover:bg-sand")}>
+                    className={({ isActive }) => clsx("whitespace-nowrap rounded-full px-3 py-1.5 text-[0.92rem] font-semibold transition-colors duration-150", isActive ? "bg-cyan text-night" : "text-slate/85 hover:bg-sand hover:text-white")}>
                     {t(n.label)}
                   </NavLink>
                 </li>
               ))}
               {(role === "staff" || role === "admin") && (
                 <li>
-                  <NavLink to="/admin" className="ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-night px-3 py-2 text-[0.95rem] font-semibold text-cyan">
+                  <NavLink to="/admin" className={({ isActive }) => clsx("ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-cyan/40 px-3 py-1.5 text-[0.92rem] font-semibold transition-colors", isActive ? "bg-cyan text-night" : "text-cyan hover:bg-cyan/10")}>
                     <ShieldCheck className="h-4 w-4" aria-hidden /> Staff console
                   </NavLink>
                 </li>
@@ -229,7 +240,7 @@ export default function Layout() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            {PANE && <span className="rounded-full bg-gold px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate" title="Live demo pane with its own server session">{PANE === "left" ? "Left pane" : "Right pane"}</span>}
+            {PANE && <span className="rounded-full bg-gold px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-night" title="Live demo pane with its own server session">{PANE === "left" ? "Left pane" : "Right pane"}</span>}
             <LiveDot />
             <AccessibilityMenu />
             <LanguageMenu />
@@ -246,11 +257,11 @@ export default function Layout() {
           </div>
         </div>
         {menu && (
-          <nav id="mobile-nav" aria-label="Main mobile" className="border-t border-line bg-cream px-4 py-3 lg:hidden">
+          <nav id="mobile-nav" aria-label="Main mobile" className="anim-in border-t border-line bg-night px-4 py-3 lg:hidden">
             <ul className="grid grid-cols-2 gap-2">
               {NAV.map((n) => (
                 <li key={n.to}>
-                  <NavLink to={n.to} end={n.end} className={({ isActive }) => clsx("block rounded-xl px-3 py-3 font-semibold", isActive ? "bg-forest text-white" : "bg-paper")}>
+                  <NavLink to={n.to} end={n.end} className={({ isActive }) => clsx("block rounded-xl px-3 py-3 font-semibold", isActive ? "bg-cyan text-night" : "bg-paper")}>
                     {t(n.label)}
                   </NavLink>
                 </li>
@@ -263,12 +274,13 @@ export default function Layout() {
         )}
       </header>
       <main id="main" className="flex-1" tabIndex={-1}>
-        <Outlet />
+        {/* 200 ms fade + 8 px rise between routes (query-string changes keep the same view). */}
+        <div key={loc.pathname} className="route-enter"><Outlet /></div>
       </main>
-      {!PANE && <footer className="mt-16 border-t border-line bg-sand/60">
+      {!PANE && <footer className="mt-16 border-t border-line bg-night-2/60">
         <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1480px] gap-6 px-4 py-10 text-sm text-ink-muted md:grid-cols-3 lg:px-8">
           <div>
-            <p className="font-display text-lg text-forest">CivicVerse (hackathon demo)</p>
+            <p className="font-bold text-white">CivicVerse (hackathon demo)</p>
             <p className="mt-1">St. Jacobs is a community within the Township of Woolwich, Region of Waterloo, Ontario. This portal is an independent demo and does not speak for the Township.</p>
           </div>
           <div>
@@ -282,7 +294,7 @@ export default function Layout() {
         </div>
       </footer>}
       {!loc.pathname.startsWith("/admin") && !PANE && <button type="button" onClick={() => setAssistantOpen(true)}
-        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-forest p-3.5 font-bold text-white shadow-[var(--shadow-lift)] hover:bg-forest-600 no-print sm:bottom-5 sm:right-5 sm:px-5">
+        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-cyan p-3.5 font-bold text-night shadow-[var(--shadow-lift)] transition hover:brightness-110 no-print sm:bottom-5 sm:right-5 sm:px-5">
         <MessageCircle className="h-5 w-5" aria-hidden /> <span className="sr-only sm:not-sr-only">{t("Ask a question")}</span>
       </button>}
       <AssistantPanel />

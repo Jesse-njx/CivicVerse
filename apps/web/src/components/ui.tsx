@@ -16,10 +16,10 @@ export function Button({ variant = "primary", size = "md", className, children, 
         size === "sm" && "px-3.5 py-1.5 text-sm",
         size === "md" && "px-5 py-2.5",
         size === "lg" && "px-6 py-3.5 text-lg",
-        variant === "primary" && "bg-forest text-white hover:bg-forest-600",
+        variant === "primary" && "bg-cyan text-night hover:brightness-110",
         variant === "secondary" && "bg-paper text-slate border border-line hover:bg-sand",
         variant === "ghost" && "text-forest hover:bg-forest-50",
-        variant === "gold" && "bg-gold text-slate hover:brightness-95",
+        variant === "gold" && "bg-gold text-night hover:brightness-95",
         variant === "danger" && "bg-alert text-white hover:brightness-110",
         variant === "night" && "bg-night-3 text-white border border-night-line hover:bg-night-line",
         className,
@@ -41,7 +41,7 @@ export function Badge({ tone = "neutral", children, className }: { tone?: "neutr
         tone === "community" && "bg-lake-50 text-lake-700 ring-1 ring-lake/20",
         tone === "alert" && "bg-alert-50 text-alert ring-1 ring-alert/30",
         tone === "lake" && "bg-lake text-white",
-        tone === "gold" && "bg-gold text-slate",
+        tone === "gold" && "bg-gold text-night",
         className,
       )}
     >
@@ -69,18 +69,22 @@ export function SourceNote({ source, compact = false }: { source: SourceRef | nu
   );
 }
 
+/** One set of status colours for badges, map pins, bars and live flashes (resident side and console alike). */
+export const STATUS_HEX: Record<string, string> = {
+  submitted: "#F2B36B", acknowledged: "#E8D36A", assigned: "#3FD0E0", in_progress: "#4AA8DD", resolved: "#5BC08A", closed: "#7C8B96",
+};
 export const STATUS_TONE: Record<string, string> = {
-  submitted: "bg-gold-50 text-gold-700 ring-gold/50",
-  acknowledged: "bg-[#FBF5D9] text-[#6E5B00] ring-[#E8D36A]",
-  assigned: "bg-lake-50 text-lake-700 ring-lake/40",
-  in_progress: "bg-lake text-white ring-lake",
-  resolved: "bg-forest-50 text-forest ring-forest/40",
-  closed: "bg-sand text-ink-muted ring-line",
+  submitted: "bg-[#F2B36B]/15 text-[#F7C98F] ring-[#F2B36B]/45",
+  acknowledged: "bg-[#E8D36A]/15 text-[#EEDD8A] ring-[#E8D36A]/45",
+  assigned: "bg-[#3FD0E0]/15 text-[#7FE2EC] ring-[#3FD0E0]/45",
+  in_progress: "bg-[#4AA8DD]/20 text-[#8CCBF0] ring-[#4AA8DD]/55",
+  resolved: "bg-[#5BC08A]/15 text-[#8AD9AE] ring-[#5BC08A]/45",
+  closed: "bg-[#7C8B96]/15 text-[#AEBBC4] ring-[#7C8B96]/45",
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <span className={clsx("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ring-1", STATUS_TONE[status], className)}>
+    <span className={clsx("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold ring-1", STATUS_TONE[status], className)}>
       <span className="h-2 w-2 rounded-full bg-current" aria-hidden />
       {STATUS_LABEL[status] ?? status}
     </span>
@@ -129,8 +133,8 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
 export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
   return (
     <div className="mb-8">
-      {eyebrow && <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-lake-700">{eyebrow}</p>}
-      <h1 className="text-4xl font-semibold text-forest md:text-5xl">{title}</h1>
+      {eyebrow && <p className="micro mb-2 text-cyan">{eyebrow}</p>}
+      <h1 className="text-3xl font-bold text-forest md:text-4xl">{title}</h1>
       {children && <div className="mt-3 max-w-3xl text-lg text-ink-muted">{children}</div>}
     </div>
   );
