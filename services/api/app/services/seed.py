@@ -200,6 +200,10 @@ SAMPLE_ISSUES = [
     ("s5", "resident_b", "accessibility", "Sandwich board blocking the sidewalk on King Street North; wheelchair users must step into the road.", 43.53940, -80.55330, "assigned", "2026-11-24T11:00"),
     ("s6", "resident_b", "roads", "Cracked sidewalk slab creating a trip hazard on Front Street.", 43.53900, -80.55360, "closed", "2026-11-10T09:30"),
     ("s7", "resident_b", "roads", "Faded stop sign at Water Street.", 43.53880, -80.55120, "submitted", "2026-11-27T08:45"),
+    # Resident A's own history, so their Home and My requests are not empty, and a third resolved ticket so the
+    # median time to resolve (shown from 3 tickets) and "resolved this period" have data.
+    ("s8", "resident_a", "lighting", "Street light out on Parkside Drive by the community centre.", 43.54090, -80.55450, "resolved", "2026-11-23T09:10"),
+    ("s9", "resident_a", "waste", "Recycling bins left on the boulevard after pickup on Spring Street.", 43.53810, -80.55250, "acknowledged", "2026-11-27T13:30"),
 ]
 PATHS = {
     "submitted": [], "acknowledged": ["acknowledged"], "assigned": ["acknowledged", "assigned"],
@@ -227,12 +231,20 @@ def _seed_sample_issues(db: Session, town: Town) -> None:
         db.flush()
         db.add(IssueTransition(id=sid("tr", f"{key}:0"), issue_id=iid, kind="status", old_state=None,
                                new_state="submitted", actor_id=issue.owner_id, reason="Submitted by resident", seq=1, ts=t0))
+        # The same history in the audit log, as the live endpoints would have written it, so the staff
+        # Audit log tab and the live activity feed are not empty.
+        db.add(AuditLog(id=sid("audit", f"{key}:0"), town_id=town.id, actor_id=issue.owner_id, action="issue.create",
+                        resource_type="issue", resource_id=iid, meta_json={"seeded": True}, ts=t0))
         prev = "submitted"
         for i, st in enumerate(path, start=1):
+            ts = t0 + dt.timedelta(hours=3 * i)
             db.add(IssueTransition(id=sid("tr", f"{key}:{i}"), issue_id=iid, kind="assign" if st == "assigned" else "status",
                                    old_state=prev, new_state=st, actor_id=staff_id,
                                    reason="Assigned to Sam (sample staff - Operations)" if st == "assigned" else None,
-                                   seq=i + 1, ts=t0 + dt.timedelta(hours=3 * i)))
+                                   seq=i + 1, ts=ts))
+            db.add(AuditLog(id=sid("audit", f"{key}:{i}"), town_id=town.id, actor_id=staff_id,
+                            action=f"issue.transition.{st}", resource_type="issue", resource_id=iid,
+                            meta_json={"seeded": True, "from": prev}, ts=ts))
             prev = st
 
 

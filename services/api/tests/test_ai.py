@@ -41,7 +41,7 @@ def test_rules_mode_grounded_answers_without_ai():
     rep = ask(c, "How do I report a broken streetlight?", use_ai=False)
     assert rep["action"]["tool"] == "draft_issue" and rep["action"]["args"]["category"] == "lighting"
     # the concierge never creates an issue by itself
-    assert make_client("resident_a").get("/api/v1/me/issues").json()["items"] == []
+    assert [i for i in make_client("resident_a").get("/api/v1/me/issues").json()["items"] if not i["public_ref"].startswith("SJ-SAMP")] == []
 
 
 def test_emergency_static_notice_no_model_call():

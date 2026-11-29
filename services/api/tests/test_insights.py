@@ -22,16 +22,17 @@ def test_metrics_durations_need_enough_data():
     s = make_client("staff")
     m = s.get("/api/v1/admin/metrics").json()
     d = m["durations"]
-    # Seed: five tickets reached "acknowledged", two reached "resolved" (SAMP02, SAMP06).
-    assert d["acknowledge"]["sample_size"] == 5 and d["acknowledge"]["median_hours"] == 3.0
-    assert d["resolve"]["sample_size"] == 2 and d["resolve"]["median_hours"] is None
+    # Seed: seven tickets reached "acknowledged", three reached "resolved" (SAMP02, SAMP06, SAMP08), so the demo
+    # already shows a median to resolve (it needs 3).
+    assert d["acknowledge"]["sample_size"] == 7 and d["acknowledge"]["median_hours"] == 3.0
+    assert d["resolve"]["sample_size"] == 3 and d["resolve"]["median_hours"] == 12.0
     assert d["resolve"]["min_sample"] == 3
-    # Resolving one live ticket gives the third data point, so the median appears.
+    # Resolving one live ticket adds a fourth data point.
     a = make_client("resident_a")
     iss = new_issue(a)
     _walk(s, iss["id"], staff_id(s))
     d = s.get("/api/v1/admin/metrics").json()["durations"]
-    assert d["resolve"]["sample_size"] == 3 and d["resolve"]["median_hours"] == 12.0
+    assert d["resolve"]["sample_size"] == 4 and d["resolve"]["median_hours"] is not None
     assert m["by_category"]["roads"]["total"] == 3
 
 
@@ -56,7 +57,7 @@ def test_weekly_report_staff_only_and_from_db():
     iss = new_issue(a)
     r = s.get("/api/v1/admin/report?days=7").json()
     assert r["period"]["days"] == 7
-    assert sum(r["status_counts"].values()) == 8
+    assert sum(r["status_counts"].values()) == 10
     assert any(o["id"] == iss["id"] for o in r["open_items"])
     assert all(o["status"] not in ("resolved", "closed") for o in r["open_items"])
     assert r["in_period"]["new_reports"] >= 1
@@ -67,7 +68,7 @@ def test_public_summary_is_aggregate_only():
     a = make_client("resident_a")
     new_issue(a)
     j = make_client().get("/api/v1/towns/st-jacobs/summary").json()
-    assert j["reports"]["open"] == 6 and j["reports"]["resolved_or_closed"] == 2
+    assert j["reports"]["open"] == 7 and j["reports"]["resolved_or_closed"] == 3
     assert j["events_weekend"]["total"] == j["events_weekend"]["official"] + j["events_weekend"]["sample"]
     assert j["services"]["total"] >= j["services"]["verified_source"] > 0
     text = str(j)

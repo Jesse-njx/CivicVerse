@@ -46,11 +46,12 @@ def test_demo_reset_only_demo_workspace_and_privileged():
     assert make_client().post("/api/v1/demo/reset").status_code == 401
     r = s.post("/api/v1/demo/reset")
     assert r.status_code == 200
-    assert a.get("/api/v1/me/issues").json()["items"] == []
+    # only Resident A's seeded sample tickets are left
+    assert [i for i in a.get("/api/v1/me/issues").json()["items"] if not i["public_ref"].startswith("SJ-SAMP")] == []
     ids1 = sorted(i["id"] for i in s.get("/api/v1/admin/issues").json()["items"])
     s.post("/api/v1/demo/reset")
     ids2 = sorted(i["id"] for i in s.get("/api/v1/admin/issues").json()["items"])
-    assert ids1 == ids2 and len(ids1) == 7  # deterministic seeded sample tickets
+    assert ids1 == ids2 and len(ids1) == 9  # deterministic seeded sample tickets
 
 
 def test_import_job_rejects_non_allowlisted_and_is_admin_only():
