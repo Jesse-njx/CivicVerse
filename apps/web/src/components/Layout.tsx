@@ -5,6 +5,7 @@ import { Accessibility, Languages, Menu, MessageCircle, Radio, ShieldCheck, User
 import { useT } from "../lib/i18n";
 import { PERSONAS, roleOf, useLogin, useLogout, useSession } from "../lib/session";
 import { useLive, useLiveBridge } from "../lib/live";
+import { CursorRing, TownPulse } from "./motion";
 import { useUI } from "../state/ui";
 import { PANE } from "../lib/api";
 import { demoSignal } from "../lib/demo";
@@ -287,6 +288,8 @@ export default function Layout() {
       </button>}
       <AssistantPanel />
       <Toast />
+      <TownPulse />
+      <CursorRing />
     </div>
   );
 }

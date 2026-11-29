@@ -59,7 +59,7 @@ const ICONS: Record<string, string> = {
   event: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
 };
 const STATUS_COLOR: Record<string, string> = {
-  submitted: "#F2B36B", acknowledged: "#E8D36A", assigned: "#3FD0E0", in_progress: "#2189B0", resolved: "#5BC08A", closed: "#7C8B96",
+  submitted: "#F2B36B", acknowledged: "#E8D36A", assigned: "#F5B95F", in_progress: "#2189B0", resolved: "#5BC08A", closed: "#7C8B96",
 };
 
 let geoCache: Promise<GeoJSON.FeatureCollection> | null = null;
@@ -103,7 +103,7 @@ function localStyle(geo: GeoJSON.FeatureCollection, dark: boolean, threeD: boole
         paint: { "line-color": c.rail, "line-width": 2, "line-dasharray": [3, 2] } },
       threeD
         ? { id: "building", type: "fill-extrusion", source: "town", filter: ["==", ["get", "layer"], "building"],
-            paint: { "fill-extrusion-color": ["case", ["==", ["get", "height_source"], "osm"], dark ? "#3FD0E0" : "#F2B36B", c.bldTop],
+            paint: { "fill-extrusion-color": ["case", ["==", ["get", "height_source"], "osm"], dark ? "#F5B95F" : "#F2B36B", c.bldTop],
                      "fill-extrusion-height": illustrativeHeight, "fill-extrusion-opacity": 0.92 } }
         : { id: "building", type: "fill", source: "town", filter: ["==", ["get", "layer"], "building"],
             paint: { "fill-color": c.bld, "fill-outline-color": c.bldTop } },
@@ -126,6 +126,10 @@ export default function TownMap(props: Props) {
   const mapRef = useRef<MLMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
   const pinMarker = useRef<Marker | null>(null);
+  const issuesPrimed = useRef(false);
+  const mountedAt = useRef(performance.now());
+  const clusters = useRef<Marker[]>([]);
+  const reclusterRef = useRef<() => void>(() => undefined);
   const [status, setStatus] = useState<"loading" | "ready" | "nowebgl" | "error">("loading");
   const [usedBasemap, setUsedBasemap] = useState<"local" | "osm">(basemap);
   const reduceMotion = useUI((s) => s.reduceMotion);
@@ -193,6 +197,35 @@ export default function TownMap(props: Props) {
             map!.easeTo({ zoom: 15.5, pitch: 58, bearing: 22, duration: 3000, essential: false });
           }
         });
+        // Explore: pins that would overlap collapse into a counted cluster; zooming in (or clicking it) opens it up.
+        if (variant === "explore") {
+          const recluster = () => {
+            clusters.current.forEach((c) => c.remove());
+            clusters.current = [];
+            const p = propsRef.current;
+            const keep = new Set([...(p.highlightIds ?? []), ...(p.selectedId ? [p.selectedId] : [])]);
+            const items = [...markers.current.entries()].filter(([id]) => !id.startsWith("issue:")).map(([id, mk]) => ({ id, mk, pt: m.project(mk.getLngLat()) }));
+            items.forEach((it) => { it.mk.getElement().style.display = ""; });
+            if (m.getZoom() >= 16.6) return;
+            const used = new Set<string>();
+            for (const a of items) {
+              if (used.has(a.id) || keep.has(a.id)) continue;
+              const group = items.filter((b) => !used.has(b.id) && !keep.has(b.id) && Math.hypot(a.pt.x - b.pt.x, a.pt.y - b.pt.y) < 46);
+              if (group.length < 2) continue;
+              group.forEach((g) => { used.add(g.id); g.mk.getElement().style.display = "none"; });
+              const lng = group.reduce((s, g) => s + g.mk.getLngLat().lng, 0) / group.length, lat = group.reduce((s, g) => s + g.mk.getLngLat().lat, 0) / group.length;
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "cv-cluster";
+              btn.textContent = String(group.length);
+              btn.setAttribute("aria-label", `${group.length} places here. Zoom in to see them.`);
+              btn.addEventListener("click", (ev) => { ev.stopPropagation(); m.easeTo({ center: [lng, lat], zoom: Math.min(18, m.getZoom() + 1.4), duration: 600 }); });
+              clusters.current.push(new ml.Marker({ element: btn }).setLngLat([lng, lat]).addTo(m));
+            }
+          };
+          reclusterRef.current = recluster;
+          m.on("moveend", recluster);
+        }
         m.on("click", (e) => {
           const p = propsRef.current;
           if (p.variant === "picker" && p.onPin) p.onPin({ lat: e.lngLat.lat, lon: e.lngLat.lng });
@@ -214,6 +247,9 @@ export default function TownMap(props: Props) {
       cancelled = true;
       ownMarkers.forEach((m) => m.remove());
       ownMarkers.clear();
+      clusters.current.forEach((c) => c.remove());
+      clusters.current = [];
+      reclusterRef.current = () => undefined;
       pinMarker.current = null;
       map?.remove();
       mapRef.current = null;
@@ -270,6 +306,7 @@ export default function TownMap(props: Props) {
         btn.classList.toggle("is-dim", hl.size > 0 && !hl.has(id));
         btn.setAttribute("aria-pressed", String(props.selectedId === id));
       });
+      reclusterRef.current();
       if (hl.size > 0) {
         const pts = [...hl].map((id) => want.get(id)?.location).filter(Boolean) as { lat: number; lon: number }[];
         if (pts.length === 1) map.flyTo({ center: [pts[0].lon, pts[0].lat], zoom: 16.5, duration: reduceMotion ? 0 : 1400 });
@@ -317,6 +354,11 @@ export default function TownMap(props: Props) {
             ev.stopPropagation();
             propsRef.current.onSelect?.(i.id);
           });
+          // anything that appears after the first batch arrived live: it drops in with a ring
+          if (issuesPrimed.current && !reduceMotion) {
+            el.classList.add("is-new");
+            window.setTimeout(() => el.classList.remove("is-new"), 5000);
+          }
           m = new ml.Marker({ element: el }).setLngLat([i.lon, i.lat]).addTo(map);
           markers.current.set(key, m);
         }
@@ -325,6 +367,8 @@ export default function TownMap(props: Props) {
         el.setAttribute("aria-label", i.label);
         el.style.outline = props.selectedId === i.id ? "3px solid #fff" : "";
       });
+      // the first non-empty batch is the existing queue; only what comes after it is "new"
+      if ((props.issues?.length ?? 0) > 0 || performance.now() - mountedAt.current > 5000) issuesPrimed.current = true;
       const data: GeoJSON.FeatureCollection = {
         type: "FeatureCollection",
         features: (props.heatCells ?? []).map((c) => ({ type: "Feature", properties: { count: c.count }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })),
@@ -335,14 +379,14 @@ export default function TownMap(props: Props) {
         map.addSource("heat", { type: "geojson", data });
         map.addLayer({ id: "heat", type: "circle", source: "heat", paint: {
           "circle-radius": ["interpolate", ["linear"], ["get", "count"], 1, 22, 5, 46],
-          "circle-color": "#3FD0E0", "circle-opacity": 0.16, "circle-stroke-color": "#3FD0E0", "circle-stroke-width": 1, "circle-stroke-opacity": 0.5,
+          "circle-color": "#F5B95F", "circle-opacity": 0.16, "circle-stroke-color": "#F5B95F", "circle-stroke-width": 1, "circle-stroke-opacity": 0.5,
         } }, map.getLayer("building") ? "building" : undefined);
       }
     });
     return () => {
       alive = false;
     };
-  }, [props.issues, props.heatCells, props.selectedId, status]);
+  }, [props.issues, props.heatCells, props.selectedId, status, reduceMotion]);
 
   // picker pin
   useEffect(() => {

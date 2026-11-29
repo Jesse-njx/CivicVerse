@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -69,6 +69,16 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
 
   const list = useMemo(() => (issues.data?.items ?? []).filter((i) =>
     statusFilter === "all" ? true : statusFilter === "open" ? !["resolved", "closed"].includes(i.status) : i.status === statusFilter), [issues.data, statusFilter]);
+  // rows that were not in the first response arrived live: they slide in and glow once
+  const known = useRef<Set<string> | null>(null);
+  const [arrived, setArrived] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const items = issues.data?.items;
+    if (!items) return;
+    if (!known.current) { known.current = new Set(items.map((i) => i.id)); return; }
+    const fresh = items.filter((i) => !known.current!.has(i.id)).map((i) => i.id);
+    if (fresh.length) { fresh.forEach((id) => known.current!.add(id)); setArrived((s) => new Set([...s, ...fresh])); }
+  }, [issues.data]);
   const points: IssuePoint[] = useMemo(() => list.map((i) => ({ id: i.id, lat: i.location.lat, lon: i.location.lon, status: i.status, label: `${i.public_ref} ${catLabel(i.category)}` })), [list]);
 
   return (
@@ -114,7 +124,7 @@ function Console({ isAdmin }: { isAdmin: boolean }) {
               {issues.isError && <p className="p-3 text-alert">{errorMessage(issues.error)}</p>}
               <ul className="max-h-[340px] divide-y divide-night-line overflow-auto xl:max-h-[560px]" data-testid="admin-queue">
                 {list.map((i) => (
-                  <li key={i.id}>
+                  <li key={i.id} className={clsx(arrived.has(i.id) && "cv-row-in")} data-new={arrived.has(i.id) || undefined}>
                     <button type="button" onClick={() => select(i.id)} aria-current={selected === i.id}
                       className={clsx("w-full px-3 py-3 text-left hover:bg-night-3", selected === i.id && "bg-night-3 ring-1 ring-inset ring-cyan")}>
                       <span className="flex items-center justify-between gap-2">

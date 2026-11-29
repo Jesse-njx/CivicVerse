@@ -1,15 +1,16 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
+import { CountUp } from "./motion";
 
 /** KPI card. `how` says how the number is computed; it is shown as a caption and as the tooltip. */
 export function KpiCard({ label, value, sub, how, dark = false, testId, loading = false }:
   { label: string; value: ReactNode; sub?: ReactNode; how: string; dark?: boolean; testId?: string; loading?: boolean }) {
   return (
-    <li title={how} className={clsx("flex flex-col rounded-2xl border p-4", dark ? "border-night-line bg-night-2" : "border-line bg-paper shadow-[var(--shadow-soft)]")}>
+    <li title={how} className={clsx("flex flex-col rounded-[1.5rem] border p-4", dark ? "border-night-line bg-night-2" : "border-line bg-paper shadow-[var(--shadow-soft)]")}>
       <p className={clsx("text-[11px] font-bold uppercase tracking-[0.14em]", dark ? "text-white/55" : "text-ink-muted")}>{label}</p>
       <p className={clsx("mt-1 font-mono text-3xl font-bold", dark ? "text-white" : "text-slate", loading && "animate-pulse opacity-40")} data-testid={testId}>
-        {loading ? "…" : value}
+        {loading ? "…" : typeof value === "number" ? <CountUp value={value} /> : value}
       </p>
       {sub && <p className={clsx("text-sm", dark ? "text-white/70" : "text-ink-muted")}>{sub}</p>}
       <p className={clsx("mt-auto flex items-start gap-1 pt-2 text-xs", dark ? "text-white/45" : "text-ink-muted/90")}>
