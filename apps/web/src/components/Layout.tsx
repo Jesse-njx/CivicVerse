@@ -22,6 +22,15 @@ const NAV = [
 ];
 
 export function DemoBanner() {
+  if (PANE) {
+    // Inside a Live demo pane the page is a few hundred pixels wide: the same notice on one line.
+    return (
+      <div className="truncate border-b border-line bg-gold-50 px-3 py-1 text-center text-xs text-slate" role="note"
+        title="Demo portal - not sent to municipal authorities. Not an official Township of Woolwich service. For emergencies call 9-1-1.">
+        <strong className="text-gold-700">Demo portal - not sent to the municipality.</strong> Emergencies: call 9-1-1.
+      </div>
+    );
+  }
   return (
     <div className="border-b border-line bg-gold-50 px-4 py-1.5 text-center text-sm text-slate" role="note">
       <strong className="text-gold-700">Demo portal - not sent to municipal authorities.</strong>{" "}
@@ -240,7 +249,6 @@ export default function Layout() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            {PANE && <span className="rounded-full bg-gold px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate" title="Live demo pane with its own server session">{PANE === "left" ? "Left pane" : "Right pane"}</span>}
             <LiveDot />
             <AccessibilityMenu />
             <LanguageMenu />
