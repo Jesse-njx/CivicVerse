@@ -34,11 +34,11 @@ function Gate({ children }: { children: React.ReactNode }) {
 export function Progress({ status }: { status: string }) {
   const idx = status === "closed" ? PUBLIC_STEPS.length : PUBLIC_STEPS.indexOf(status as (typeof PUBLIC_STEPS)[number]);
   return (
-    <ol className="grid grid-cols-5 gap-1" aria-label={`Status: ${STATUS_LABEL[status] ?? status}`}>
+    <ol className="grid grid-cols-[repeat(5,minmax(max-content,1fr))] gap-1" aria-label={`Status: ${STATUS_LABEL[status] ?? status}`}>
       {PUBLIC_STEPS.map((st, i) => (
-        <li key={st} className="flex flex-col gap-1.5">
+        <li key={st} className="flex min-w-0 flex-col gap-1.5">
           <span className={clsx("h-2 rounded-full", i <= idx ? "bg-forest" : "bg-line")} />
-          <span className={clsx("text-xs", i === idx ? "font-bold text-forest" : "text-ink-muted")}>{STATUS_LABEL[st]}</span>
+          <span className={clsx("whitespace-nowrap text-[11px] leading-tight sm:text-xs", i === idx ? "font-bold text-forest" : "text-ink-muted")}>{STATUS_LABEL[st]}</span>
         </li>
       ))}
     </ol>
