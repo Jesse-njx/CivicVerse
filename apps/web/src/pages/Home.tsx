@@ -1,17 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowRight, Bus, Clock, CalendarDays, FileText, Compass, Library, MapPin, Megaphone, Recycle, Route, Search, Trees, TriangleAlert, Users, X, Accessibility, Phone } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { ArrowRight, Bus, CalendarDays, FileText, Compass, Library, MapPin, Megaphone, Recycle, Route, Search, Trees, TriangleAlert, Users, X, Accessibility, Phone } from "lucide-react";
 import clsx from "clsx";
 import TownMap from "../components/TownMap";
 import DemoLogin from "../components/DemoLogin";
 import { Badge, Button, SourceNote } from "../components/ui";
-import { api, errorMessage, TOWN, type Citation, type Issue, type Place } from "../lib/api";
-import { TownDiorama, type DioramaHandle } from "../components/TownDiorama";
-import type { TownIssue, TownPick, TownPlace, TownStop } from "../scene/town";
-import { CountUp, useMedia } from "../components/motion";
+import { api, errorMessage, TOWN, type Citation, type Place } from "../lib/api";
 import { useT } from "../lib/i18n";
 import { useAnnouncements, useEvents, usePlaces, useTown } from "../lib/queries";
 import { CATEGORY_LABEL, fmtDateTime } from "../lib/format";
@@ -61,9 +56,9 @@ function HeroSearch() {
   );
 }
 
-function LandmarkCard({ place, nearby, canSeeTickets, onClose }: { place: Place; nearby: number; canSeeTickets: boolean; onClose: () => void }) {
+function LandmarkCard({ place, onClose }: { place: Place; onClose: () => void }) {
   return (
-    <div className="anim-in absolute bottom-20 right-4 z-10 w-[min(360px,calc(100%-2rem))] overflow-hidden rounded-2xl bg-paper shadow-[var(--shadow-lift)]" role="dialog" aria-label={place.name} data-testid="landmark-card">
+    <div className="anim-in absolute bottom-4 left-4 right-4 z-10 overflow-hidden rounded-2xl bg-paper shadow-[var(--shadow-lift)] sm:right-auto sm:w-[360px]" role="dialog" aria-label={place.name}>
       {place.photo && (
         <figure className="relative">
           <img src={place.photo.small} alt={`Photo: ${place.name}`} className="h-40 w-full object-cover" />
@@ -78,17 +73,13 @@ function LandmarkCard({ place, nearby, canSeeTickets, onClose }: { place: Place;
           <button type="button" onClick={onClose} className="rounded-full p-1 hover:bg-sand" aria-label="Close"><X className="h-4 w-4" aria-hidden /></button>
         </div>
         {place.address && <p className="mt-1 flex items-center gap-1 text-sm"><MapPin className="h-4 w-4 text-lake" aria-hidden />{place.address}</p>}
-        {place.hours?.osm_opening_hours && <p className="mt-1 flex items-center gap-1 font-mono text-xs"><Clock className="h-3.5 w-3.5 text-lake" aria-hidden />{place.hours.osm_opening_hours}</p>}
         <p className="mt-2 line-clamp-3 text-sm text-ink-muted">{place.description}</p>
-        {canSeeTickets && <p className="mt-2 text-sm font-semibold">{nearby === 0 ? "No open requests within 300 m" : `${nearby} open request${nearby === 1 ? "" : "s"} within 300 m`} <span className="font-normal text-ink-muted">(of those you can see)</span></p>}
         <SourceNote source={place.source} compact />
         <Link to={`/explore?place=${place.id}`} className="mt-3 inline-flex items-center gap-1 font-semibold text-forest underline">Open in Explore <ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
     </div>
   );
 }
-
-gsap.registerPlugin(ScrollTrigger);
 
 const SERVICE_TILES = [
   { cat: "waste", icon: Recycle, label: "Waste & Recycling" },
@@ -101,21 +92,6 @@ const SERVICE_TILES = [
   { cat: "town_contacts", icon: Phone, label: "Town Contacts" },
 ];
 
-/** One block of the scroll narrative. Inactive blocks are inert so only the visible one takes focus and clicks. */
-function Stop({ active, scrolly, children, className }: { active: boolean; scrolly: boolean; children: ReactNode; className?: string }) {
-  if (!scrolly) return <div className={clsx("cv-reveal", className)}>{children}</div>;
-  return (
-    <div inert={!active} aria-hidden={!active}
-      className={clsx("absolute inset-y-0 left-0 flex w-full max-w-[640px] flex-col justify-center px-4 transition-all duration-700 ease-out lg:px-8",
-        active ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-8 opacity-0", className)}>
-      {children}
-    </div>
-  );
-}
-
-const near = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
-  Math.hypot((a.lat - b.lat) * 110540, (a.lon - b.lon) * 80700);
-
 export default function Home() {
   const t = useT();
   const nav = useNavigate();
@@ -126,235 +102,84 @@ export default function Home() {
   const ann = useAnnouncements();
   const reduceMotion = useUI((s) => s.reduceMotion);
   const [selected, setSelected] = useState<string | null>(null);
-  const [issueSel, setIssueSel] = useState<string | null>(null);
-  const [step, setStep] = useState(0);
-  const all = useMemo(() => (places.data?.items ?? []).filter((p) => p.location), [places.data]);
-  const landmarks = useMemo(() => all.filter((p) => p.landmark), [all]);
-  const sel = all.find((p) => p.id === selected) ?? null;
+  const [mode3d, setMode3d] = useState(true);
+  const [introKey, setIntroKey] = useState(0);
+  const landmarks = useMemo(() => (places.data?.items ?? []).filter((p) => p.landmark && p.location), [places.data]);
+  const sel = landmarks.find((p) => p.id === selected) ?? null;
   const dc = town.data?.demo_calendar;
   const session = useSession();
   const role = roleOf(session.data);
-  const staff = role === "staff" || role === "admin";
   const firstName = session.data?.user?.display_name.split(" ")[0];
   const demoDate = dc ? new Date(dc.today + "T12:00:00").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : null;
 
-  // Tickets on the town are the ones this role may see: a resident's own requests, or the staff queue.
-  const mine = useQuery({ queryKey: ["me", "issues"], enabled: role === "resident", queryFn: ({ signal }) => api<{ items: Issue[] }>("/api/v1/me/issues", { signal }) });
-  const queue = useQuery({ queryKey: ["admin", "issues"], enabled: staff, queryFn: ({ signal }) => api<{ items: Issue[] }>(`/api/v1/admin/issues?town_id=${TOWN}`, { signal }) });
-  const tickets = useMemo(() => ((staff ? queue.data?.items : mine.data?.items) ?? []).filter((i) => !["closed"].includes(i.status)), [staff, queue.data, mine.data]);
-  const townIssues: TownIssue[] = useMemo(() => tickets.map((i) => ({ id: i.id, lat: i.location.lat, lon: i.location.lon, status: i.status, label: i.public_ref })), [tickets]);
-  const townPlaces: TownPlace[] = useMemo(() => all.map((p) => ({ id: p.id, name: p.name, lat: p.location!.lat, lon: p.location!.lon, landmark: p.landmark, category: p.category })), [all]);
-  const issue = tickets.find((i) => i.id === issueSel) ?? null;
-
-  // The flight visits real places inside the modelled extent: the village core, the river side, and the civic buildings.
-  // (The farmers' market sits south of the basemap, so it is not a stop.)
-  const find = (re: RegExp, cat?: string) => landmarks.find((p) => re.test(p.name)) ?? all.find((p) => re.test(p.name)) ?? (cat ? all.find((p) => p.category === cat) : undefined);
-  const market = useMemo(() => find(/church|playhouse|theatre|village/i, "arts_culture"), [all]); // eslint-disable-line react-hooks/exhaustive-deps
-  const river = useMemo(() => find(/mill race|river|dam|trail/i, "parks"), [all]); // eslint-disable-line react-hooks/exhaustive-deps
-  const civic = useMemo(() => find(/library|fire|township|community cent/i, "public_services"), [all]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stops: TownStop[] = useMemo(() => {
-    const c = town.data?.center ?? [-80.5536, 43.5392];
-    const at = (p: Place | undefined) => ({ lon: p?.location?.lon ?? c[0], lat: p?.location?.lat ?? c[1] });
-    return [
-      { lon: c[0], lat: c[1], dist: 190, az: 0.55, pitch: 0.7 },
-      { ...at(market), dist: 82, az: -0.5, pitch: 0.55 },
-      { ...at(river), dist: 120, az: 1.35, pitch: 0.62 },
-      { ...at(civic), dist: 58, az: 2.5, pitch: 0.46 },
-    ];
-  }, [town.data, market, river, civic]);
-
-  const wide = useMedia("(min-width: 1024px)");
-  const tablet = useMedia("(min-width: 768px)");
-  const scrolly = wide && !reduceMotion && !PANE;
-  const wrap = useRef<HTMLDivElement>(null);
-  const diorama = useRef<DioramaHandle>(null);
-  const [headerH, setHeaderH] = useState(72);
-  useEffect(() => {
-    const h = document.querySelector("header");
-    if (h) setHeaderH(h.getBoundingClientRect().height);
-  }, []);
-  // Scroll is the camera: page position flies the model between the four stops.
-  useEffect(() => {
-    if (!scrolly || !wrap.current) { diorama.current?.setProgress(0); setStep(0); return; }
-    const st = ScrollTrigger.create({
-      trigger: wrap.current, start: "top top", end: "bottom bottom", scrub: 0.4,
-      onUpdate: (self) => { diorama.current?.setProgress(self.progress); setStep(Math.min(3, Math.round(self.progress * 3))); },
-    });
-    return () => st.kill();
-  }, [scrolly]);
-  const goStop = (i: number) => {
-    const el = wrap.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + ((el.offsetHeight - window.innerHeight) * i) / 3, behavior: "smooth" });
-  };
-
-  const onPick = (p: TownPick) => {
-    setSelected(p?.kind === "place" ? p.id : null);
-    setIssueSel(p?.kind === "issue" ? p.id : null);
-  };
-  const focusTarget = sel?.location ? { id: sel.id, lon: sel.location.lon, lat: sel.location.lat } : issue ? { id: issue.id, lon: issue.location.lon, lat: issue.location.lat } : null;
-  const nearby = sel?.location ? tickets.filter((i) => near(i.location, sel.location!) < 300).length : 0;
-  const weekendEvents = [...(today.data?.items ?? []), ...(weekend.data?.items ?? [])].filter((e, i, arr) => arr.findIndex((x) => x.id === e.id) === i).slice(0, 4);
-
-  const mapFallback = (
-    <TownMap variant="hero" threeD places={landmarks} showLabels selectedId={selected} onSelect={setSelected} className="absolute inset-0 h-full w-full"
-      ariaLabel="Interactive miniature map of St. Jacobs. Landmarks are buttons; the same places are listed below." />
-  );
-  const stage = (tablet || scrolly) && (
-    <TownDiorama ref={diorama} places={townPlaces} issues={townIssues} stops={stops} selected={focusTarget} onPick={onPick} reduced={reduceMotion} shift={scrolly ? 0.17 : 0}
-      fallback={mapFallback} className={scrolly ? "absolute inset-0" : "relative h-[min(520px,60vh)] min-h-[380px] rounded-[2rem] border border-line shadow-[var(--shadow-lift)]"} />
-  );
-  const card = sel ? <LandmarkCard place={sel} nearby={nearby} canSeeTickets={role !== "visitor"} onClose={() => setSelected(null)} />
-    : issue ? (
-      <div className="anim-in absolute bottom-20 right-4 z-10 w-[min(340px,calc(100%-2rem))] rounded-2xl bg-paper p-4 shadow-[var(--shadow-lift)]" role="dialog" aria-label={`Request ${issue.public_ref}`}>
-        <div className="flex items-start justify-between gap-2">
-          <p className="font-mono text-sm font-bold">{issue.public_ref}</p>
-          <button type="button" onClick={() => setIssueSel(null)} className="rounded-full p-1 hover:bg-sand" aria-label="Close"><X className="h-4 w-4" aria-hidden /></button>
-        </div>
-        <p className="mt-1 line-clamp-2">{issue.description}</p>
-        <p className="mt-1 text-sm text-ink-muted">{issue.status_label}{issue.assigned_staff ? ` · ${issue.assigned_staff.display_name}` : ""}</p>
-        <Link to={staff ? `/admin?tab=queue&issue=${issue.id}` : `/requests/${issue.id}`} className="mt-2 inline-flex items-center gap-1 font-semibold text-forest underline">Open request <ArrowRight className="h-4 w-4" aria-hidden /></Link>
-      </div>
-    ) : null;
-
-  const s0 = (
-    <>
-      <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-gold-700">St. Jacobs · Township of Woolwich, Ontario</p>
-      <h1 className="cv-display text-5xl text-forest sm:text-6xl xl:text-7xl" data-testid="greeting">
-        {(firstName ? `${greeting()}, ${firstName}.` : t("Your town, one place.")).split(/(?<=,) | (?=one )/).map((line, i) => (
-          <span key={i} className="cv-kin"><span style={{ animationDelay: `${i * 0.12}s` }}>{line} </span></span>
-        ))}
-      </h1>
-      <p className="mt-4 max-w-xl text-lg text-slate/80">
-        {staff ? "Here is what needs attention in the demo workspace today."
-          : "Find places, services and events, report a problem in under a minute, and follow it until it is fixed."}
-        {demoDate && <span className="mt-1 block text-sm text-ink-muted">Demo calendar: <strong>{demoDate}</strong> (fixed so the demo repeats). Weather is live, now.</span>}
-      </p>
-      <div className="mt-5"><HeroSearch /></div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {!PANE && <StartDemoLink className="cv-magnetic w-full sm:w-auto" />}
-        {staff
-          ? <Button size="lg" variant="secondary" onClick={() => nav("/admin")}>Open staff console</Button>
-          : <Button size="lg" onClick={() => nav("/report")}><TriangleAlert className="h-5 w-5" aria-hidden /> {t("Report an issue")}</Button>}
-      </div>
-    </>
-  );
-  const s1 = (
-    <>
-      <p className="cv-eyebrow">Stop 2 · {market ? market.name.replace(/ \(.*\)$/, "") : "The village"}</p>
-      <h2 className="cv-display mt-2 text-4xl text-forest sm:text-5xl">What&apos;s on in&nbsp;town</h2>
-      <ul className="mt-5 space-y-2">
-        {weekendEvents.map((e) => (
-          <li key={e.id}>
-            <Link to={`/events/${e.id}`} className="group flex items-center gap-4 rounded-2xl border border-line bg-paper/95 p-3.5 shadow-[var(--shadow-soft)] hover:border-forest">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-gold-50 text-center font-display leading-none text-gold-700">
-                <span><span className="block text-2xl font-semibold">{new Date(e.start_at).toLocaleDateString("en-CA", { day: "numeric", timeZone: e.timezone })}</span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider">{new Date(e.start_at).toLocaleDateString("en-CA", { month: "short", timeZone: e.timezone })}</span></span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold group-hover:underline">{e.title}</span>
-                <span className="block truncate text-sm text-ink-muted">{fmtDateTime(e.start_at)}{e.venue ? ` · ${e.venue.name}` : ""}</span>
-              </span>
-              {e.is_sample ? <Badge tone="sample">Sample</Badge> : <Badge tone="verified">Township</Badge>}
-            </Link>
-          </li>
-        ))}
-        {weekendEvents.length === 0 && <li className="rounded-2xl border border-line bg-paper/95 p-4 text-ink-muted">No events listed for the demo weekend.</li>}
-      </ul>
-      <div className="mt-4"><Button variant="secondary" onClick={() => nav("/events")}><CalendarDays className="h-5 w-5" aria-hidden /> All events</Button></div>
-    </>
-  );
-  const s2 = (
-    <>
-      <p className="cv-eyebrow">Stop 3 · {river ? river.name.replace(/ \(.*\)$/, "") : "Roads and the river"}</p>
-      <h2 className="cv-display mt-2 text-4xl text-forest sm:text-5xl">{staff ? "What needs you today" : "See it. Report it. Follow it."}</h2>
-      <p className="mt-3 max-w-lg text-lg text-slate/80">
-        {staff ? "Every marker on the model is a request in the queue." : "A pothole, a dark street light, a blocked trail. It takes under a minute, and you can watch it move to fixed."}
-        {role !== "visitor" && <span className="mt-1 block font-mono text-sm text-ink-muted"><CountUp value={townIssues.length} /> {staff ? "requests on the town" : "of your requests on the town"}</span>}
-      </p>
-      <div className="mt-4 max-h-[38vh] overflow-y-auto rounded-2xl"><NeedsAttention role={role} /></div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="lg" onClick={() => nav("/report")}><TriangleAlert className="h-5 w-5" aria-hidden /> {t("Report an issue")}</Button>
-        <Button size="lg" variant="secondary" onClick={() => nav("/explore")}><Compass className="h-5 w-5" aria-hidden /> {t("Explore town")}</Button>
-      </div>
-    </>
-  );
-  const s3 = (
-    <div className="dark-ui rounded-[2rem] border border-night-line bg-night/95 p-6 text-white shadow-[var(--shadow-lift)] lg:p-8">
-      <p className="text-xs font-bold uppercase tracking-[0.22em] text-gold">Stop 4 · {civic ? civic.name.replace(/ \(.*\)$/, "") : "Town hall"} · after hours</p>
-      <h2 className="cv-display mt-2 text-4xl sm:text-5xl">The same town, from the staff&nbsp;desk</h2>
-      <p className="mt-3 text-lg text-white/75">When a resident reports, the queue reacts in the same second: a pin lands on the map, the count ticks, the row slides in. No refresh.</p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        {staff ? <Button size="lg" variant="gold" onClick={() => nav("/admin")}>Open staff console <ArrowRight className="h-5 w-5" aria-hidden /></Button>
-          : <a href="#roles" className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3.5 text-lg font-semibold text-slate hover:brightness-95">Choose a sample role <ArrowRight className="h-5 w-5" aria-hidden /></a>}
-        {!PANE && <Link to="/live-demo" className="inline-flex items-center gap-2 rounded-full border border-night-line px-6 py-3.5 text-lg font-semibold hover:bg-night-3">Watch both sides live</Link>}
-      </div>
-    </div>
-  );
-  const chips = (
-    <ul className="flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Landmarks">
-      {landmarks.map((p) => (
-        <li key={p.id} className="shrink-0">
-          <button type="button" aria-pressed={selected === p.id}
-            onClick={() => (tablet ? (setIssueSel(null), setSelected(p.id)) : nav(`/explore?place=${p.id}`))}
-            className={clsx("rounded-full border px-3.5 py-1.5 text-sm font-semibold shadow-[var(--shadow-soft)]", selected === p.id ? "border-forest bg-forest text-white" : "border-line bg-paper/95 hover:bg-sand")}>
-            {p.name.replace(/ \(.*\)$/, "")}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-
   return (
     <>
-      {scrolly ? (
-        <section ref={wrap} className="relative" style={{ height: "420vh" }} aria-label="St. Jacobs, a flight over the town">
-          <div className="sticky overflow-hidden" style={{ top: headerH, height: `calc(100vh - ${headerH}px)` }}>
-            {stage}
-            <div className="pointer-events-none absolute inset-y-0 left-0 w-[62%] bg-gradient-to-r from-cream via-cream/85 to-transparent" aria-hidden />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-cream to-transparent" aria-hidden />
-            <div className="relative mx-auto h-full max-w-[1480px]">
-              <Stop active={step === 0} scrolly>{s0}</Stop>
-              <Stop active={step === 1} scrolly>{s1}</Stop>
-              <Stop active={step === 2} scrolly>{s2}</Stop>
-              <Stop active={step === 3} scrolly>{s3}</Stop>
-              <nav className="absolute right-4 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2 lg:right-8" aria-label="Flight stops">
-                {["The town", "Events", "Report", "Staff desk"].map((l, i) => (
-                  <button key={l} type="button" onClick={() => goStop(i)} aria-current={step === i ? "step" : undefined} aria-label={`Fly to stop ${i + 1}: ${l}`} title={l}
-                    className={clsx("h-3 w-3 rounded-full border-2 border-forest transition-all", step === i ? "scale-125 bg-forest" : "bg-paper/80 hover:bg-gold")} />
-                ))}
-              </nav>
-              <div className="absolute bottom-4 left-4 right-[21rem] z-10 lg:left-8">{chips}</div>
-              {step === 0 && <p className="cv-scrollhint absolute bottom-16 left-4 z-10 text-xs font-bold uppercase tracking-[0.22em] text-forest lg:left-8">Scroll to fly over town ↓</p>}
-              {card}
+      <section className="relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(242,179,107,0.18),transparent_55%)]" aria-hidden />
+        <div className="relative mx-auto max-w-[1480px] px-4 pb-8 pt-6 lg:px-8 lg:pt-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-lake-700">St. Jacobs · Township of Woolwich, Ontario</p>
+              <h1 className="text-4xl font-semibold leading-[1.05] text-forest sm:text-5xl" data-testid="greeting">
+                {firstName ? `${greeting()}, ${firstName}.` : t("Your town, one place.")}
+              </h1>
+              <p className="mt-2 max-w-2xl text-lg text-ink-muted">
+                {role === "staff" || role === "admin"
+                  ? "Here is what needs attention in the demo workspace today."
+                  : "Find places, services and events, report a problem in under a minute, and follow it until it is fixed."}
+                {demoDate && <span className="block text-sm">Demo calendar: <strong>{demoDate}</strong> (fixed so the demo repeats). Weather is live, now.</span>}
+              </p>
+            </div>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {!PANE && <StartDemoLink className="w-full sm:w-auto" />}
+              {role === "staff" || role === "admin"
+                ? <Button size="lg" variant="secondary" onClick={() => nav("/admin")}>Open staff console</Button>
+                : <Button size="lg" onClick={() => nav("/report")}><TriangleAlert className="h-5 w-5" aria-hidden /> {t("Report an issue")}</Button>}
             </div>
           </div>
-        </section>
-      ) : (
-        <section className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(242,179,107,0.22),transparent_55%)]" aria-hidden />
-          <div className="relative mx-auto max-w-[1480px] space-y-10 px-4 pb-10 pt-6 lg:px-8">
-            <Stop active scrolly={false}>{s0}</Stop>
-            <div>
-              {tablet ? <div className="relative">{stage}{card}</div> : (
-                <figure className="overflow-hidden rounded-[1.5rem] border border-line">
-                  <img src="/photos/st-jacobs-aerial-sm.webp" alt="Aerial photo of St. Jacobs in autumn" className="h-48 w-full object-cover" />
-                  <figcaption className="bg-paper px-3 py-1.5 text-xs text-ink-muted">Aerial view of St. Jacobs · Saskia2586, CC BY-SA 3.0 (Wikimedia Commons)</figcaption>
-                </figure>
-              )}
-              <div className="mt-4">{chips}</div>
+          <div className="mt-5"><HomeKpis role={role} /></div>
+        </div>
+        <div className="relative mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1480px] gap-6 px-4 pb-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:px-8">
+          <div className="relative min-w-0">
+            {/* Desktop/tablet: interactive miniature. Phones: static photo + list (no WebGL). */}
+            <div className="relative hidden h-[min(560px,64vh)] min-h-[420px] overflow-hidden rounded-[2rem] border border-line shadow-[var(--shadow-lift)] md:block">
+              <TownMap key={`${mode3d}-${introKey}`} variant="hero" threeD={mode3d} intro={mode3d && !reduceMotion} places={landmarks} showLabels
+                selectedId={selected} onSelect={setSelected} className="h-full w-full" ariaLabel="Interactive miniature map of St. Jacobs. Landmarks are buttons; the same places are listed below." />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-cream/70 to-transparent" aria-hidden />
+              <p className="absolute left-4 top-4 max-w-[55%] rounded-xl bg-paper/95 px-3 py-1.5 text-xs font-semibold text-slate shadow">
+                {mode3d ? "Illustrative miniature: building heights are estimates (gold = mapped OSM height)" : "2D map · OpenStreetMap data"}
+              </p>
+              <div className="absolute right-4 top-4 flex gap-2">
+                {mode3d && !reduceMotion && <Button size="sm" variant="secondary" onClick={() => setIntroKey((k) => k + 1)}>Replay</Button>}
+                <Button size="sm" variant="secondary" onClick={() => setMode3d((v) => !v)}>{mode3d ? "Skip · Explore in 2D" : "Show 3D miniature"}</Button>
+              </div>
+              {sel && <LandmarkCard place={sel} onClose={() => setSelected(null)} />}
             </div>
-            <Stop active scrolly={false}>{s1}</Stop>
-            <Stop active scrolly={false}>{s2}</Stop>
-            <Stop active scrolly={false}>{s3}</Stop>
+            <figure className="overflow-hidden rounded-[1.5rem] border border-line md:hidden">
+              <img src="/photos/st-jacobs-aerial-sm.webp" alt="Aerial photo of St. Jacobs in autumn" className="h-48 w-full object-cover" />
+              <figcaption className="bg-paper px-3 py-1.5 text-xs text-ink-muted">Aerial view of St. Jacobs · Saskia2586, CC BY-SA 3.0 (Wikimedia Commons)</figcaption>
+            </figure>
+            <ul className="mt-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Landmarks">
+              {landmarks.map((p) => (
+                <li key={p.id} className="shrink-0">
+                  <button type="button" aria-pressed={selected === p.id}
+                    onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setSelected(p.id) : nav(`/explore?place=${p.id}`))}
+                    className={clsx("rounded-full border px-3.5 py-1.5 text-sm font-semibold", selected === p.id ? "border-forest bg-forest text-white" : "border-line bg-paper hover:bg-sand")}>
+                    {p.name.replace(/ \(.*\)$/, "")}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
-        </section>
-      )}
-
-      <section className="relative mx-auto max-w-[1480px] px-4 py-8 lg:px-8" aria-label="Key figures">
-        <p className="cv-eyebrow mb-3">The town in numbers · model built from OpenStreetMap; building heights are illustrative unless amber (mapped OSM height)</p>
-        <HomeKpis role={role} />
+          <div className="flex min-w-0 flex-col gap-4">
+            <HeroSearch />
+            <div className="min-h-0 flex-1"><NeedsAttention role={role} /></div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => nav("/explore")}><Compass className="h-5 w-5" aria-hidden /> {t("Explore town")}</Button>
+              <Button variant="secondary" onClick={() => nav("/services")}><Search className="h-5 w-5" aria-hidden /> {t("Find a service")}</Button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section aria-labelledby="today-title" className="border-y border-line bg-paper/70">
@@ -399,7 +224,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-[1480px] px-4 pt-12 lg:px-8" aria-label="Sample roles">
-        <div id="roles" className="scroll-mt-28 rounded-[2rem] border border-line bg-paper p-6 shadow-[var(--shadow-soft)] lg:p-8">
+        <div className="rounded-[2rem] border border-line bg-paper p-6 shadow-[var(--shadow-soft)] lg:p-8">
           <DemoLogin redirect={{ staff: "/admin", admin: "/admin" }} />
         </div>
       </section>

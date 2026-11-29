@@ -9,7 +9,6 @@ import { roleOf, useSession } from "../lib/session";
 import { useLive, usePollInterval } from "../lib/live";
 import DemoLogin from "../components/DemoLogin";
 import TownMap from "../components/TownMap";
-import { Lifecycle } from "../components/motion";
 import { Button, Empty, ErrorState, Notice, PageHeader, Spinner, StatusBadge } from "../components/ui";
 
 const PUBLIC_STEPS = ["submitted", "acknowledged", "assigned", "in_progress", "resolved"] as const;
@@ -69,7 +68,7 @@ function RequestList() {
       <ul className="space-y-3" data-testid="my-requests">
         {q.data?.items.map((i) => (
           <li key={i.id}>
-            <Link to={`/requests/${i.id}`} viewTransition style={{ viewTransitionName: `ticket-${i.public_ref.replace(/[^a-zA-Z0-9]/g, "")}` }} className="block rounded-[var(--radius-card)] border border-line bg-paper p-5 hover:border-forest">
+            <Link to={`/requests/${i.id}`} className="block rounded-[var(--radius-card)] border border-line bg-paper p-5 hover:border-forest">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono font-bold">{i.public_ref}</span>
                 <StatusBadge status={i.status} />
@@ -135,7 +134,7 @@ function Detail() {
     <div className="mx-auto max-w-4xl px-4 py-10">
       <Link to="/requests" className="mb-6 inline-flex items-center gap-1 font-semibold text-forest"><ArrowLeft className="h-4 w-4" aria-hidden /> My requests</Link>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-mono text-4xl font-bold text-forest" style={{ viewTransitionName: `ticket-${i.public_ref.replace(/[^a-zA-Z0-9]/g, "")}` }}>{i.public_ref}</h1>
+        <h1 className="font-mono text-4xl font-bold text-forest">{i.public_ref}</h1>
         <span data-testid="issue-status" aria-live="polite"><StatusBadge status={i.status} /></span>
       </div>
       <p className="mt-1 text-lg font-semibold">{catLabel(i.category)}</p>
@@ -157,7 +156,6 @@ function Detail() {
               </form>
             ) : <p className="mt-3 text-sm text-ink-muted">Details can be added until staff assign the work.</p>}
           </section>
-          <Lifecycle status={i.status} staffName={i.assigned_staff?.display_name} />
           <section className="rounded-[var(--radius-card)] border border-line bg-paper p-5" aria-labelledby="tl">
             <h2 id="tl" className="text-xl font-semibold">Timeline</h2>
             {tl.isLoading && <Spinner />}

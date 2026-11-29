@@ -158,14 +158,3 @@ Playwright uses its bundled Chromium if installed, otherwise the local Google Ch
 The live demo runs behind a reverse proxy at a path prefix (`/~user/app/`). Build the web app with
 `VITE_BASE_PATH=/~user/app/` and serve it with `vite preview`: assets, routes and API calls then carry the prefix
 (`apps/web/src/lib/basePath.ts`). With the default `/` nothing changes.
-
-## Visual identity: SMALL TOWN, GOLDEN HOUR
-
-The front end was rebuilt around one idea: the town itself is the interface. No API or data changed.
-
-- **Palette** - cream `#FAF6EE`, forest green, deep slate `#1E2B22`, late-sun gold `#F2A63A`; the staff console keeps a night theme lit in amber `#F5B95F`.
-- **3D town** (`apps/web/src/scene/town.ts`, `components/TownDiorama.tsx`) - a low-poly diorama generated at runtime from the existing OpenStreetMap basemap endpoint (`/api/v1/towns/st-jacobs/basemap.geojson`): extruded buildings with hip roofs, road ribbons, river, trees, a sun you can drag from morning to dusk. Published places are amber pins, service requests are coloured markers that drop in live. On wide screens, scrolling flies the camera through four stops. three.js is lazy-loaded; without WebGL (or with `?webgl=0`) the aerial photograph and the MapLibre map stand in.
-- **Gesture mode** (opt-in, top-right of the model) - open palm orbits, pinch zooms. Hand tracking runs entirely in the browser with MediaPipe Tasks Vision; the WASM runtime and model are vendored under `apps/web/public/vendor/mediapipe/`, and no camera frame leaves the device.
-- **Motion** - GSAP ScrollTrigger drives the flight; live events animate where they land (pin drop, queue row slide-in, town-pulse ticker, request lifecycle path). Everything honours `prefers-reduced-motion`, and under 1024px the page is a plain stacked layout.
-
-Third-party additions: three.js (MIT), GSAP (GreenSock standard licence), @mediapipe/tasks-vision and the hand landmarker model (Apache-2.0).
